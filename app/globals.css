@@ -665,3 +665,16 @@ html:has(#articles-page) footer a[aria-label] img {
 @media (scripting: none) {
   .diagram-draw { clip-path: none; }
 }
+
+/* The headline word is real text until the 3D blocks have spelled it. */
+.hero-word { font-weight: 700; line-height: 1.08; transition: opacity 0.5s ease; }
+[dir='rtl'] .hero-word { line-height: 1.3; }
+html[data-field='on'] .hero-word { opacity: 0; }
+.hero-timer { animation: hero-timer linear both; opacity: 0.55; }
+@keyframes hero-timer {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-timer { display: none; }
+}

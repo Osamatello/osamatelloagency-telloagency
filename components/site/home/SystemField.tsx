@@ -8,8 +8,9 @@ import { layoutBox } from './Choreography';
  * The homepage background: one population of lit 3D blocks that is rebuilt
  * into a new structure for every section, driven by the scroll position.
  *
- *   zigzag (opening) → the DAMASAVERO mark → an integration ring → a skyline →
- *   chaos sorted into a lattice → a double helix → a calm floor → the mark again
+ *   zigzag (opening) → the hero's headline word → an integration ring → a skyline →
+ *   chaos sorted into a lattice → a double helix → a calm floor → the
+ *   DAMASAVERO mark
  *
  * Blocks part around every `[data-clear]` element, so there is always clean
  * ground behind the text, with a lit edge where the opening begins.
@@ -76,7 +77,7 @@ layout(location=4) in vec3 iPosB;
 layout(location=5) in vec3 iSizeB;
 layout(location=6) in vec4 iSeed;
 layout(location=7) in vec2 iTone;
-uniform float uMix, uTime, uAspect, uMotion;
+uniform float uMix, uArc, uJitter, uTime, uAspect, uMotion;
 uniform vec4 uCenterA, uCenterB;   // xyz + scale
 uniform vec4 uTurnA, uTurnB;       // rotY, rotX, wave, looseness
 uniform vec3 uPointer;             // xy world, z strength
@@ -97,9 +98,9 @@ void main(){
   float arc = sin(t*3.14159);
   mat3 ma = rotX(uTurnA.y)*rotY(uTurnA.x), mb = rotX(uTurnB.y)*rotY(uTurnB.x);
   vec3 p = mix(place(iPosA,uCenterA,uTurnA,ma), place(iPosB,uCenterB,uTurnB,mb), t);
-  p += (iSeed.yzw-.5)*vec3(5.,3.6,5.)*arc;
+  p += (iSeed.yzw-.5)*vec3(5.,3.6,5.)*arc*uArc;
   float loose = mix(uTurnA.w,uTurnB.w,t);
-  p += vec3(sin(uTime*.5+iSeed.y*40.),cos(uTime*.42+iSeed.z*40.),sin(uTime*.37+iSeed.w*40.))*(.012+loose*.32)*uMotion;
+  p += vec3(sin(uTime*.5+iSeed.y*40.),cos(uTime*.42+iSeed.z*40.),sin(uTime*.37+iSeed.w*40.))*(.012*uJitter+loose*.32)*uMotion;
   vec2 away = p.xy-uPointer.xy;
   float push = exp(-dot(away,away)*.75)*uPointer.z;
   p.xy += normalize(away+.0001)*push*1.15;
@@ -118,7 +119,7 @@ void main(){
     vec2 n = d.x>d.y ? vec2(sign(q.x),0.) : vec2(0.,sign(q.y));
     p.xy += n*band*.16/persp;
   }
-  float spin = (arc*5.+loose*(3.+uTime*.25)+push*2.6)*(iSeed.y-.5)*2.;
+  float spin = (arc*5.*uArc+loose*(3.+uTime*.25)+push*2.6)*(iSeed.y-.5)*2.;
   mat3 own = rotZ(spin)*rotX(spin*.7);
   vec3 size = mix(iSizeA*uCenterA.w,iSizeB*uCenterB.w,t)*keep;
   // Blend the two frames and re-square them so faces stay flat mid-flight.
@@ -170,7 +171,62 @@ type Formation = {
   light: number;
   /** The mark and the opening keep the brand's ivory; everything else is green. */
   isMark?: boolean;
+  /** Headline words travel with the hero. */
+  isWord?: boolean;
 };
+
+/**
+ * Turns one headline word into blocks. The word is drawn with the page's own
+ * font as large as its line allows, so short words tower and long ones run the
+ * full width, then sampled on a grid fine enough to use every block.
+ */
+function buildWord(word: string, line: HTMLElement, n: number, width: number, height: number): Formation {
+  const style = getComputedStyle(line), box = layoutBox(line);
+  const rtl = style.direction === 'rtl';
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  context.font = `700 100px ${style.fontFamily}`;
+  const probe = context.measureText(word);
+  const tall = (probe.actualBoundingBoxAscent + probe.actualBoundingBoxDescent) / 100;
+  const px = Math.min((box.width * 0.985) / (probe.width / 100), (box.height * 0.96) / tall);
+  const font = `700 ${px}px ${style.fontFamily}`;
+  context.font = font;
+  const w = Math.ceil(context.measureText(word).width) + 8, h = Math.ceil(px * 1.7);
+  canvas.width = w; canvas.height = h;
+  context.font = font;
+  context.direction = rtl ? 'rtl' : 'ltr';
+  context.textAlign = 'left';
+  context.textBaseline = 'alphabetic';
+  context.fillText(word, 4, px * 1.15);
+  const ink = context.getImageData(0, 0, w, h).data;
+  const sample = (cell: number) => {
+    const out: [number, number][] = [];
+    for (let x = cell / 2; x < w; x += cell)
+      for (let y = cell / 2; y < h; y += cell) if (ink[(Math.floor(y) * w + Math.floor(x)) * 4 + 3] > 120) out.push([x, y]);
+    return out;
+  };
+  // Two layers deep: the finest grid that still leaves no block without a cell.
+  let cell = px / 9, cells = sample(cell);
+  for (let k = 0; k < 24 && cells.length < n / 2; k++) { cell *= 0.94; cells = sample(cell); }
+  const deep = Math.max(2, Math.ceil(n / Math.max(cells.length, 1)));
+  const unit = 10 / height, size = cell * unit;
+  let top = h, bottom = 0;
+  for (const [, y] of cells) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
+  const pos = new Float32Array(n * 3), dims = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const c = cells[Math.floor((i * cells.length * deep) / n / deep) % cells.length] ?? [w / 2, h / 2];
+    const layer = i % deep;
+    pos.set([(c[0] - w / 2) * unit, ((top + bottom) / 2 - c[1]) * unit, -layer * size * 1.5], i * 3);
+    dims.set([size * 0.93, size * 0.93, size * 1.45], i * 3);
+  }
+  const left = rtl ? box.left + box.width - w : box.left;
+  const centreY = box.top + box.height / 2;
+  return {
+    pos, size: dims,
+    centre: [(left + w / 2 - width / 2) * unit, (height / 2 - centreY) * unit, 0, 1],
+    turn: [0, 0.05, 0, 0], spin: 0, sway: 0.07, light: 1.22, isMark: true, isWord: true,
+  };
+}
 
 const rand = (seed: number) => {
   const v = Math.sin(seed * 91.713) * 43758.5453;
@@ -226,10 +282,6 @@ function buildFormations(layers: number, aspect: number, rtl: boolean) {
     const layer = i % layers;
     return [cell.x * u, cell.y * u, (layer - (layers - 1) / 2) * u * 1.6 + (cell.green ? u * 2.4 : 0), u * 0.9, u * 0.9, u * 1.45];
   };
-  const mark = () => make(markAt, {
-    centre: compact ? [0, 2.35, 0, 2.7] : [side * W * 0.275, 2.42, 0, Math.min(3.05, W * 0.21)],
-    turn: [-0.42 * side, 0.1, 0, 0], spin: 0, sway: 0.34, light: 1, isMark: true,
-  });
   const finale = () => make(markAt, {
     centre: [0, compact ? 2 : 1.75, 0, compact ? 2.9 : 3.9],
     turn: [0, 0.06, 0, 0], spin: 0, sway: 0.5, light: 1, isMark: true,
@@ -307,11 +359,11 @@ function buildFormations(layers: number, aspect: number, rtl: boolean) {
 
   /** Each formation is built on first use, so startup only pays for the opening. */
   function lazy() {
-    const kinds = { zigzag, mark, ring, skyline, shift, helix, floor, finale };
-    const order: (keyof typeof kinds)[] = ['mark', 'ring', 'skyline', 'shift', 'helix', 'floor', 'floor', 'finale'];
+    const kinds = { zigzag, ring, skyline, shift, helix, floor, finale };
+    const order: (keyof typeof kinds)[] = ['ring', 'ring', 'skyline', 'shift', 'helix', 'floor', 'floor', 'finale'];
     const built: Partial<Record<keyof typeof kinds, Formation>> = {};
     const get = (kind: keyof typeof kinds) => (built[kind] ??= kinds[kind]());
-    return { get, stage: (i: number) => get(order[i] ?? 'mark') };
+    return { get, stage: (i: number) => get(order[i] ?? 'finale') };
   }
 }
 
@@ -388,7 +440,7 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
     gl.clearColor(0, 0, 0, 0);
     const uniform = (name: string) => gl.getUniformLocation(program, name);
     const U = {
-      mix: uniform('uMix'), time: uniform('uTime'), aspect: uniform('uAspect'), motion: uniform('uMotion'),
+      mix: uniform('uMix'), arc: uniform('uArc'), jitter: uniform('uJitter'), time: uniform('uTime'), aspect: uniform('uAspect'), motion: uniform('uMotion'),
       cA: uniform('uCenterA'), cB: uniform('uCenterB'), tA: uniform('uTurnA'), tB: uniform('uTurnB'),
       pointer: uniform('uPointer'), light: uniform('uLight'), tint: uniform('uTint'), lamp: uniform('uLamp'),
       clear: uniform('uClear'), open: uniform('uOpen'), clearCount: uniform('uClearCount'),
@@ -416,6 +468,17 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
     let texts: { left: number; top: number; width: number; height: number; pinned: boolean }[] = [];
     const clearData = new Float32Array(MAX_CLEAR * 4), openData = new Float32Array(MAX_CLEAR);
     let boundA: Formation | null = null, boundB: Formation | null = null;
+
+    const line = document.querySelector<HTMLElement>('[data-block-word]');
+    const words: string[] = line ? JSON.parse(line.dataset.blockWord || '[]') : [];
+    let built: (Formation | undefined)[] = [], from = 0, to = 0, changed = -1e9;
+    const word = (i: number) => (built[i] ??= buildWord(words[i], line!, field!.n, width, height));
+    const onWord = (e: Event) => {
+      const next = (e as CustomEvent<number>).detail;
+      if (next === to || !words[next]) return;
+      from = to; to = next; changed = performance.now();
+      if (reduced) render(changed);
+    };
 
     const upload = (f: Formation) => {
       const pair = [gl.createBuffer()!, gl.createBuffer()!] as [WebGLBuffer, WebGLBuffer];
@@ -445,7 +508,7 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       gl.viewport(0, 0, canvas.width, canvas.height);
       if (rebuild) {
         buffers.forEach((pair) => pair.forEach((b) => gl.deleteBuffer(b)));
-        buffers = new Map(); boundA = boundB = null;
+        buffers = new Map(); boundA = boundB = null; built = [];
         field = buildFormations(width < 768 ? 2 : 4, aspect, rtl);
         gl.bindBuffer(gl.ARRAY_BUFFER, seedBuffer); gl.bufferData(gl.ARRAY_BUFFER, field.seed, gl.STATIC_DRAW); attribute(6, 4, 1);
         gl.bindBuffer(gl.ARRAY_BUFFER, toneBuffer); gl.bufferData(gl.ARRAY_BUFFER, field.tone, gl.STATIC_DRAW); attribute(7, 2, 1);
@@ -484,9 +547,9 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
     /** The two marks belong to their sections, so they travel with the page. */
     const anchor = (f: Formation): [number, number, number, number] => {
       let shift = 0;
-      if (field && f === field.get('mark')) shift = window.scrollY;
+      if (f.isWord) shift = window.scrollY;
       const end = sections[sections.length - 1];
-      if (field && end && f.isMark && f !== field.get('zigzag') && f !== field.get('mark')) shift = window.scrollY - Math.max(0, end.top + end.height / 2 - height / 2);
+      if (field && end && f.isMark && !f.isWord && f !== field.get('zigzag')) shift = window.scrollY - Math.max(0, end.top + end.height / 2 - height / 2);
       return [f.centre[0], f.centre[1] + (shift / height) * 10, f.centre[2], f.centre[3]];
     };
 
@@ -514,14 +577,21 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       const t = reduced ? 0 : (now - started) / 1000;
       const intro = reduced ? 1 : clamp((t - 0.5) / 2.3);
       const at = locate();
-      let A = field.stage(at.a), B = field.stage(at.b), p = ease(at.p);
-      if (at.a === 0 && at.p === 0 && intro < 1) { A = field.get('zigzag'); B = field.get('mark'); p = intro; }
+      const stage = (i: number) => (i === 0 && line ? word(to) : field!.stage(i));
+      let A = stage(at.a), B = stage(at.b), p = ease(at.p), arc = 1, timed = false;
+      if (at.a === 0 && at.p === 0 && line) {
+        const morph = reduced ? 1 : clamp((now - changed) / 1250);
+        if (intro < 1) { A = field.get('zigzag'); p = intro; }
+        else if (morph < 1) { A = word(from); p = morph; arc = 0.3; timed = true; }
+      }
       // Ease toward the scroll position so a fast flick still reads as motion.
       if (A !== boundA || B !== boundB) {
         shownP = B === boundA && A !== B ? 1 : A === boundB && A !== B ? 0 : shownP < 0 || A === B ? p : clamp(shownP);
         bind(A, 2); bind(B, 4); boundA = A; boundB = B;
       }
-      shownP += (p - shownP) * (reduced ? 1 : 0.16);
+      shownP = timed ? p : shownP + (p - shownP) * (reduced ? 1 : 0.16);
+      gl.uniform1f(U.arc, arc);
+      gl.uniform1f(U.jitter, B.isWord ? (width < 768 ? 0.15 : 0.5) : 1);
 
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform1f(U.mix, shownP);
@@ -555,6 +625,10 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
 
     const still = () => render(performance.now());
     resize();
+    window.addEventListener('block-word', onWord);
+    // The words are sampled from the web font, so rebuild once it has arrived.
+    document.fonts?.ready.then(() => { built = []; boundA = boundB = null; });
+    document.documentElement.dataset.field = 'on';
     // Fonts, images and the accordion all move section edges after first paint.
     const observer = new ResizeObserver(() => { measure(); if (reduced) still(); });
     observer.observe(document.body);
@@ -576,6 +650,8 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      delete document.documentElement.dataset.field;
+      window.removeEventListener('block-word', onWord);
       window.removeEventListener('resize', resize);
       window.removeEventListener('scroll', still);
       window.removeEventListener('pointermove', onPointer);
