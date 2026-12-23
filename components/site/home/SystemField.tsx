@@ -185,7 +185,7 @@ function buildFormations(layers: number, aspect: number, rtl: boolean) {
   };
 
   // 0. The opening: the site's own zigzag, now a ribbon with depth.
-  const zigzag = make((i, a, b, c) => {
+  const zigzag = () => make((i, a, b, c) => {
     const s = i / n;
     const wave = (s * (compact ? 2.35 : 3.2)) % 1;
     const z = 1 - 4 * Math.abs(wave - 0.5);
@@ -202,17 +202,17 @@ function buildFormations(layers: number, aspect: number, rtl: boolean) {
     const layer = i % layers;
     return [cell.x * u, cell.y * u, (layer - (layers - 1) / 2) * u * 1.6 + (cell.green ? u * 2.4 : 0), u * 0.9, u * 0.9, u * 1.45];
   };
-  const mark = make(markAt, {
+  const mark = () => make(markAt, {
     centre: compact ? [0, 2.35, 0, 2.7] : [side * W * 0.275, 2.42, 0, Math.min(3.05, W * 0.21)],
     turn: [-0.42 * side, 0.1, 0, 0], spin: 0, sway: 0.34, light: 1, isMark: true,
   });
-  const finale = make(markAt, {
+  const finale = () => make(markAt, {
     centre: [0, compact ? 2 : 1.75, 0, compact ? 2.9 : 3.9],
     turn: [0, 0.06, 0, 0], spin: 0, sway: 0.5, light: 1, isMark: true,
   });
 
   // 2. One ecosystem: a ring with a second, crossed orbit of small blocks.
-  const ring = make((i, a, b, c) => {
+  const ring = () => make((i, a, b, c) => {
     const th = a * Math.PI * 2;
     if (i % 4 === 0) {
       const r = 1.28 + (b - 0.5) * 0.04;
@@ -225,7 +225,7 @@ function buildFormations(layers: number, aspect: number, rtl: boolean) {
 
   // 3. A skyline, with one tower that needs no caption in Dubai.
   const spire = Math.floor(n * 0.16);
-  const skyline = make((i, a, b, c) => {
+  const skyline = () => make((i, a, b, c) => {
     if (i < spire) {
       const s = i / spire;
       const r = 0.62 * Math.pow(1 - s, 1.25) + 0.02;
@@ -244,7 +244,7 @@ function buildFormations(layers: number, aspect: number, rtl: boolean) {
   // 4. The shift: scattered on one side, an exact lattice on the other.
   const half = Math.floor(n * 0.42);
   const g = Math.ceil(Math.cbrt((n - half) / 2.4));
-  const shift = make((i, a, b, c) => {
+  const shift = () => make((i, a, b, c) => {
     if (i < half) {
       const k = 0.05 + c * 0.16;
       return [-side * (0.12 + a * 0.44) * W, (b - 0.5) * 9.5, (c - 0.5) * 6 - 1, k * 1.6, k, k * 0.7];
@@ -255,7 +255,7 @@ function buildFormations(layers: number, aspect: number, rtl: boolean) {
   }, { centre: [0, 0, -2.5, 1.15], turn: [0, 0, 0, 0.12], spin: 0, sway: 0.05, light: compact ? 0.5 : 0.62 });
 
   // 5. Work in motion: a double helix running the width of the page.
-  const helix = make((i, a, b, c) => {
+  const helix = () => make((i, a, b, c) => {
     const x = (a - 0.5) * (compact ? 14 : W * 1.3);
     if (i % 9 === 0) {
       const th = Math.round(x / 0.6) * 0.6 * 0.95, f = b * 2 - 1;
@@ -268,7 +268,7 @@ function buildFormations(layers: number, aspect: number, rtl: boolean) {
 
   // 6. Settled: a quiet floor that breathes.
   const cols = Math.ceil(Math.sqrt(n * 1.9));
-  const floor = make((i, a, b, c) => {
+  const floor = () => make((i, a, b, c) => {
     const x = (i % cols) - cols / 2, z = Math.floor(i / cols);
     return [x * 0.36, 0, 3.2 - z * 0.36, 0.27, 0.07 + c * 0.22, 0.27];
   }, { centre: [0, -3.9, -1, 1], turn: [0, 0.12, 0.32, 0], spin: 0, sway: 0.05, light: compact ? 0.6 : 0.8 });
@@ -279,7 +279,16 @@ function buildFormations(layers: number, aspect: number, rtl: boolean) {
     const cell = cells[Math.floor(i / layers)];
     tone.set([cell.green ? 0.44 : 0.86 + rand(i + 91) * 0.14, i % 13 === 0 ? 1 : 0], i * 2);
   }
-  return { n, seed, tone, zigzag, stages: [mark, ring, skyline, shift, helix, floor, floor, finale] };
+  return { n, seed, tone, ...lazy() };
+
+  /** Each formation is built on first use, so startup only pays for the opening. */
+  function lazy() {
+    const kinds = { zigzag, mark, ring, skyline, shift, helix, floor, finale };
+    const order: (keyof typeof kinds)[] = ['mark', 'ring', 'skyline', 'shift', 'helix', 'floor', 'floor', 'finale'];
+    const built: Partial<Record<keyof typeof kinds, Formation>> = {};
+    const get = (kind: keyof typeof kinds) => (built[kind] ??= kinds[kind]());
+    return { get, stage: (i: number) => get(order[i] ?? 'mark') };
+  }
 }
 
 function cubeGeometry() {
@@ -302,8 +311,26 @@ export function SystemField() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    // The text comes first: set the scene up in the first idle moment after it.
+    let stop: (() => void) | undefined, poll = 0;
+    const begin = () => { stop = start(canvas, () => setFallback(true), (id) => { poll = id; }); };
+    const idle = 'requestIdleCallback' in window;
+    const handle = idle ? window.requestIdleCallback(begin, { timeout: 900 }) : window.setTimeout(begin, 200);
+    return () => {
+      idle ? window.cancelIdleCallback(handle) : window.clearTimeout(handle);
+      window.clearTimeout(poll);
+      stop?.();
+    };
+  }, []);
+
+  if (fallback) return <HeroEnvironment />;
+  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 h-[100dvh] w-screen" />;
+}
+
+/** Compiles the program, then hands over to `run`. Returns its cleanup. */
+function start(canvas: HTMLCanvasElement, onFail: () => void, onPoll: (id: number) => void): (() => void) | undefined {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' });
-    if (!gl) { setFallback(true); return; }
+    if (!gl) { onFail(); return; }
 
     const program = gl.createProgram()!;
     for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
@@ -313,11 +340,24 @@ export function SystemField() {
       gl.attachShader(program, shader);
     }
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      console.error('SystemField', gl.getProgramInfoLog(program));
-      setFallback(true);
-      return;
-    }
+    // Asking for the link status blocks until the driver is done, so poll for it.
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
+    let dispose: (() => void) | undefined, cancelled = false;
+    const whenLinked = () => {
+      if (cancelled) return;
+      if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) { onPoll(window.setTimeout(whenLinked, 30)); return; }
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        console.error('SystemField', gl.getProgramInfoLog(program));
+        onFail();
+        return;
+      }
+      dispose = run(canvas, gl, program);
+    };
+    whenLinked();
+    return () => { cancelled = true; dispose?.(); };
+}
+
+function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: WebGLProgram) {
     gl.useProgram(program);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
@@ -414,9 +454,9 @@ export function SystemField() {
     /** The two marks belong to their sections, so they travel with the page. */
     const anchor = (f: Formation): [number, number, number, number] => {
       let shift = 0;
-      if (field && f === field.stages[0]) shift = window.scrollY;
+      if (field && f === field.get('mark')) shift = window.scrollY;
       const end = sections[sections.length - 1];
-      if (field && end && f === field.stages[7]) shift = window.scrollY - Math.max(0, end.top + end.height / 2 - height / 2);
+      if (field && end && f.isMark && f !== field.get('zigzag') && f !== field.get('mark')) shift = window.scrollY - Math.max(0, end.top + end.height / 2 - height / 2);
       return [f.centre[0], f.centre[1] + (shift / height) * 10, f.centre[2], f.centre[3]];
     };
 
@@ -425,8 +465,8 @@ export function SystemField() {
       const t = reduced ? 0 : (now - started) / 1000;
       const intro = reduced ? 1 : clamp((t - 0.5) / 2.3);
       const at = locate();
-      let A = field.stages[at.a], B = field.stages[at.b], p = ease(at.p);
-      if (at.a === 0 && at.p === 0 && intro < 1) { A = field.zigzag; B = field.stages[0]; p = intro; }
+      let A = field.stage(at.a), B = field.stage(at.b), p = ease(at.p);
+      if (at.a === 0 && at.p === 0 && intro < 1) { A = field.get('zigzag'); B = field.get('mark'); p = intro; }
       // Ease toward the scroll position so a fast flick still reads as motion.
       if (A !== boundA || B !== boundB) {
         shownP = B === boundA && A !== B ? 1 : A === boundB && A !== B ? 0 : shownP < 0 || A === B ? p : clamp(shownP);
@@ -495,8 +535,4 @@ export function SystemField() {
       [cube, seedBuffer, toneBuffer].forEach((b) => gl.deleteBuffer(b));
       gl.deleteProgram(program);
     };
-  }, []);
-
-  if (fallback) return <HeroEnvironment />;
-  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 h-[100dvh] w-screen" />;
 }
