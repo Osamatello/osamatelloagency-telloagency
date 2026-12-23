@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { CheckCircle2, AlertCircle, ChevronDown } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { cn } from '@/lib/utils';
@@ -57,6 +57,16 @@ export function ContactForm() {
   const [success, setSuccess] = useState(false);
   const [failed, setFailed] = useState(false);
   const [trap, setTrap] = useState('');
+
+  // A job described in the homepage hero arrives here as the start of the message.
+  useEffect(() => {
+    try {
+      const idea = sessionStorage.getItem('job-idea');
+      if (!idea) return;
+      sessionStorage.removeItem('job-idea');
+      setForm((prev) => (prev.message ? prev : { ...prev, message: idea }));
+    } catch {}
+  }, []);
 
   const update = (key: keyof FormState, value: string | boolean) => {
     setForm((prev) => ({ ...prev, [key]: value }));

@@ -292,6 +292,13 @@ function buildFormations(layers: number, aspect: number, rtl: boolean) {
     return [x * 0.36, 0, 3.2 - z * 0.36, 0.27, 0.07 + c * 0.22, 0.27];
   }, { centre: [0, -3.9, -1, 1], turn: [0, 0.12, 0.32, 0], spin: 0, sway: 0.05, light: compact ? 0.6 : 0.8 });
 
+  // 8. A turning globe of blocks, held around the statement.
+  const globe = () => make((i, a, b, c) => {
+    const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), th = i * 2.39996;
+    const k = 0.022 + c * c * 0.03, out = i % 11 === 0 ? 1.12 + b * 0.22 : 1;
+    return [Math.cos(th) * r * out, y * out, Math.sin(th) * r * out, k, k, k];
+  }, { centre: [0, 0, -5, compact ? 5.4 : 6.6], turn: [0, 0.35, 0, 0], spin: 0.13, sway: 0, light: compact ? 0.7 : 0.95 });
+
   const seed = new Float32Array(n * 4), tone = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) {
     seed.set([rand(i + 31), rand(i + 577), rand(i + 1301), rand(i + 2203)], i * 4);
@@ -302,8 +309,8 @@ function buildFormations(layers: number, aspect: number, rtl: boolean) {
 
   /** Each formation is built on first use, so startup only pays for the opening. */
   function lazy() {
-    const kinds = { zigzag, mark, ring, skyline, shift, helix, floor, finale };
-    const order: (keyof typeof kinds)[] = ['mark', 'ring', 'skyline', 'shift', 'helix', 'floor', 'floor', 'finale'];
+    const kinds = { zigzag, mark, ring, skyline, shift, helix, floor, finale, globe };
+    const order: (keyof typeof kinds)[] = ['mark', 'ring', 'skyline', 'shift', 'helix', 'floor', 'floor', 'finale', 'globe'];
     const built: Partial<Record<keyof typeof kinds, Formation>> = {};
     const get = (kind: keyof typeof kinds) => (built[kind] ??= kinds[kind]());
     return { get, stage: (i: number) => get(order[i] ?? 'mark') };

@@ -27,7 +27,7 @@ export function BeforeAfterAutomation() {
 
   return (
     <section className="relative overflow-hidden">
-      <div className="container-page relative z-10 border-t border-line pt-14 pb-20 sm:pt-18 sm:pb-[calc(6rem+12svh)] lg:pt-20 lg:pb-[calc(7rem+14svh)]">
+      <div className="container-page relative z-10 border-t border-line pt-14 pb-20 sm:pt-18 lg:pt-20 lg:pb-28">
         <div className="grid gap-6 lg:grid-cols-12 lg:items-end">
           <div className="lg:col-span-6">
             <SectionHead label={t.eyebrow} title={t.title} />

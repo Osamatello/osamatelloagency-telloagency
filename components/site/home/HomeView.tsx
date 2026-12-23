@@ -6,7 +6,9 @@ import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { SystemField } from './SystemField';
 import { Choreography } from './Choreography';
-import { BusinessAutomationDemo } from '@/components/site/BusinessAutomationDemo';
+import { ClientWork, type HomeWork } from './ClientWork';
+import { JobPicker } from './JobPicker';
+import { Statement } from './Statement';
 import { IntegrationRail } from './IntegrationRail';
 import { Capabilities } from './Capabilities';
 import { ProblemShift } from './ProblemShift';
@@ -16,7 +18,7 @@ import type { ArticleSummary } from '@/components/site/ArticlesIndexView';
 import { useInView } from '@/lib/useInView';
 import { ArrowRight, ArrowLeft } from 'lucide-react';
 
-export function HomeView({ recent }: { recent: ArticleSummary[] }) {
+export function HomeView({ recent, work }: { recent: ArticleSummary[]; work: HomeWork[] }) {
   const { dict, dir } = useI18n();
   const home = dict.home;
   const Arrow = dir === 'rtl' ? ArrowLeft : ArrowRight;
@@ -75,7 +77,7 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
             ) : null}
 
             <div data-clear="hero" className={'hero-in lg:col-span-5 lg:col-start-8'} style={rd(680)}>
-              <BusinessAutomationDemo />
+              <JobPicker />
             </div>
           </div>
 
@@ -109,6 +111,8 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
           </div>
         </section>
 
+        <Statement />
+
         <div data-visual-state="2" className="relative">
           <Capabilities />
         </div>
@@ -123,8 +127,13 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
           <BeforeAfterAutomation />
         </div>
 
-        {/* Mobile keeps a clean handoff after item 06; desktop retains the approved overlap. */}
-        <section data-visual-state="6" className="relative mt-0 overflow-hidden sm:-mt-[12svh] lg:-mt-[14svh]">
+        <section className="relative overflow-hidden">
+          <div className="container-page relative z-10 border-t border-line py-14 sm:py-18 lg:py-24">
+            <ClientWork work={work} />
+          </div>
+        </section>
+
+        <section data-visual-state="6" className="relative overflow-hidden">
           <div className="container-page relative z-10 border-t border-line py-14 sm:py-18 lg:py-20">
             <HomeFaq />
           </div>

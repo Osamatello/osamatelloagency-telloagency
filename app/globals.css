@@ -665,3 +665,22 @@ html:has(#articles-page) footer a[aria-label] img {
 @media (scripting: none) {
   .diagram-draw { clip-path: none; }
 }
+
+/* Capability screens and the hero's job picker. */
+.play { animation: play 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes play {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.bar-grow { transform-origin: 50% 100%; animation: bar-grow 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes bar-grow { from { transform: scaleY(0); } }
+.line-grow { animation: bar-grow 2.3s ease-out 0.25s both; transform-origin: 50% 0; }
+.voice-bar { animation: voice-bar 0.9s ease-in-out infinite alternate; opacity: 0.75; }
+@keyframes voice-bar { from { transform: scaleY(0.2); } }
+.lead-leave { animation: play 0.5s 0.2s both, lead-leave 0.5s 1.6s forwards; }
+.lead-leave-2 { animation: play 0.5s 1.7s both, lead-leave 0.5s 3s forwards; }
+@keyframes lead-leave { to { opacity: 0.25; } }
+.cap-timer { animation: cap-timer linear both; }
+@keyframes cap-timer { from { transform: scaleX(0); } }
+.job-wait { animation: job-wait 0.6s ease-in-out infinite alternate; }
+@keyframes job-wait { to { background-color: hsl(var(--brand)); } }
