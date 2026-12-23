@@ -6,7 +6,7 @@ import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { SystemField } from './SystemField';
 import { Choreography } from './Choreography';
-import { HomeHero, JOB_GATE } from './HomeHero';
+import { BusinessAutomationDemo } from '@/components/site/BusinessAutomationDemo';
 import { IntegrationRail } from './IntegrationRail';
 import { Capabilities } from './Capabilities';
 import { ProblemShift } from './ProblemShift';
@@ -17,8 +17,19 @@ import { useInView } from '@/lib/useInView';
 import { ArrowRight, ArrowLeft } from 'lucide-react';
 
 export function HomeView({ recent }: { recent: ArticleSummary[] }) {
-  const { dict } = useI18n();
+  const { dict, dir } = useI18n();
   const home = dict.home;
+  const Arrow = dir === 'rtl' ? ArrowLeft : ArrowRight;
+
+  const stats = [
+    { value: home.hero.stat1Value, label: home.hero.stat1Label },
+    { value: home.hero.stat2Value, label: home.hero.stat2Label },
+    { value: home.hero.stat3Value, label: home.hero.stat3Label },
+  ];
+
+  const titleLines = home.hero.title.split('\n');
+
+  const rd = (ms: number) => ({ animationDelay: `${ms}ms` });
 
   // The homepage FAQ, restated for search and answer engines.
   const faqSchema = {
@@ -37,10 +48,59 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
-      <script dangerouslySetInnerHTML={{ __html: JOB_GATE }} />
       <SystemField />
       <Choreography />
-      <HomeHero />
+      <section id="home-page" data-visual-state="0" className="relative isolate -mt-16 flex min-h-0 items-center overflow-hidden bg-transparent text-ink sm:min-h-[100svh] lg:-mt-[72px]">
+        <div className="container-page relative z-10 w-full pb-6 pt-[43svh] sm:translate-y-0 sm:pb-[clamp(1.75rem,6.6svh,3.5rem)] sm:pt-[clamp(4.5rem,12.2svh,7.5rem)]">
+          <span data-clear="hero" className={'eyebrow hero-in'} style={rd(60)}>
+            {home.hero.eyebrow}
+          </span>
+
+          <h1 data-clear="hero" className="text-display w-fit mt-[clamp(1rem,3.1svh,1.75rem)] text-ink text-[clamp(2.35rem,5.6vw,min(4.5rem,9.2svh))]">
+            {titleLines.map((line, i) => (
+              <span key={i} className={'hero-line block'} style={rd(180 + i * 90)}>
+                <span>{line}</span>
+              </span>
+            ))}
+            <span className={'hero-line block'} style={rd(180 + titleLines.length * 90)}>
+              <span className="text-brand">{home.hero.titleAccent}</span>
+            </span>
+          </h1>
+
+          <div className="mt-12 grid gap-x-8 gap-y-12 lg:mt-[clamp(1.75rem,6.6svh,4rem)] lg:grid-cols-12">
+            {home.hero.subtitle ? (
+              <p data-clear="hero" className={'hero-in self-end text-[0.98rem] leading-relaxed text-ink-muted lg:col-span-4'} style={rd(560)}>
+                {home.hero.subtitle}
+              </p>
+            ) : null}
+
+            <div data-clear="hero" className={'hero-in lg:col-span-5 lg:col-start-8'} style={rd(680)}>
+              <BusinessAutomationDemo />
+            </div>
+          </div>
+
+          <div className="mt-7 flex flex-col gap-9 border-t border-line pt-6 sm:mt-[clamp(1.4rem,5svh,3rem)] sm:pt-[clamp(1rem,3.2svh,2rem)] lg:flex-row lg:items-center lg:justify-between">
+            <div data-clear="hero" className={'hero-in flex flex-col gap-3 sm:flex-row'} style={rd(820)}>
+              <Link href="/contact" className="btn-primary">
+                {home.hero.primaryCta}
+                <Arrow className="h-4 w-4" />
+              </Link>
+              <Link href="/services" className="btn-outline">
+                {home.hero.secondaryCta}
+              </Link>
+            </div>
+
+            <dl data-clear="hero" className={'hero-in flex flex-wrap gap-x-9 gap-y-4'} style={rd(900)}>
+              {stats.map((s) => (
+                <div key={s.label} className="flex items-baseline gap-2.5">
+                  <dt className="text-display text-2xl text-brand">{s.value}</dt>
+                  <dd className="max-w-[9rem] text-xs font-medium leading-tight text-ink-faint">{s.label}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </section>
 
       <div id="home-content" className="relative bg-transparent text-ink">
         <section data-visual-state="1" className="relative overflow-hidden">
