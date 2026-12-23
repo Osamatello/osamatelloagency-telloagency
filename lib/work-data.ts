@@ -27,6 +27,8 @@ export interface WorkItem {
   service: string;
   image: string;
   detailImage: string;
+  /** The client site's own social share image (1200×630), used on the homepage. */
+  shareImage: string;
   updated: string;
   en: WorkContent;
   ar: WorkContent;
@@ -40,6 +42,7 @@ export const work: WorkItem[] = [
     service: 'website-development',
     image: '/work/bright-way-home.webp',
     detailImage: '/work/bright-way-arabic.webp',
+    shareImage: '/work/bright-way-share.jpg',
     updated: '2026-12-23',
     en: {
       industry: 'Dental clinic',
@@ -115,6 +118,7 @@ export const work: WorkItem[] = [
     service: 'website-development',
     image: '/work/vip-fades-home.webp',
     detailImage: '/work/vip-fades-booking.webp',
+    shareImage: '/work/vip-fades-share.jpg',
     updated: '2026-12-23',
     en: {
       industry: 'Barbershop',

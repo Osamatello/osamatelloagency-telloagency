@@ -10,7 +10,7 @@ export type HomeWork = {
   slug: string;
   client: string;
   image: string;
-} & Record<'en' | 'ar', { industry: string; title: string; imageAlt: string; built: string[] }>;
+} & Record<'en' | 'ar', { industry: string; title: string; built: string[] }>;
 
 const COPY = {
   en: { eyebrow: 'Client work', title: 'Live today, for real businesses.', read: 'Read the case study', all: 'All work' },
@@ -40,9 +40,9 @@ export function ClientWork({ work }: { work: HomeWork[] }) {
                 <span className="block overflow-hidden rounded-[10px] ring-1 ring-line">
                   <Image
                     src={item.image}
-                    alt={copy.imageAlt}
-                    width={1440}
-                    height={900}
+                    alt={item.client}
+                    width={1200}
+                    height={630}
                     sizes="(min-width: 1024px) 45vw, 100vw"
                     className="h-auto w-full transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                   />

@@ -27,10 +27,10 @@ export default function Page() {
 
   const projects = work.map((item) => {
     const copy = (lang: 'en' | 'ar') => {
-      const { industry, title, imageAlt, built } = item[lang];
-      return { industry, title, imageAlt, built: built.slice(0, 3).map((b) => b.title) };
+      const { industry, title, built } = item[lang];
+      return { industry, title, built: built.slice(0, 3).map((b) => b.title) };
     };
-    return { slug: item.slug, client: item.client, image: item.image, en: copy('en'), ar: copy('ar') };
+    return { slug: item.slug, client: item.client, image: item.shareImage, en: copy('en'), ar: copy('ar') };
   });
 
   return <HomeView recent={recent} work={projects} />;
