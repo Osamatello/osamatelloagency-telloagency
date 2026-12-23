@@ -4,7 +4,9 @@ import type { Metadata } from 'next';
 import { LanguageProvider } from '@/lib/i18n/LanguageProvider';
 import { Header } from '@/components/site/Header';
 import { Footer } from '@/components/site/Footer';
-import { AREA_SERVED, languageAlternates } from '@/lib/seo';
+import { AREA_SERVED, absoluteUrl, languageAlternates } from '@/lib/seo';
+import { services } from '@/lib/services-data';
+import { servicesAr } from '@/lib/services-data-ar';
 import { getDir, locales, type Locale } from '@/lib/i18n';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import { Analytics } from '@vercel/analytics/next';
@@ -160,6 +162,20 @@ export default function RootLayout({
     ],
     description:
       'DAMASAVERO is an AI automation, business systems and web development company based in Dubai, United Arab Emirates, working with businesses worldwide. It designs and builds AI voice agents, CRM and lead automation, messaging and scheduling automation, custom integrations, and business websites across industries.',
+    // Ties each service page's Service node (same @id) to the company.
+    hasOfferCatalog: {
+      '@type': 'OfferCatalog',
+      name: lang === 'ar' ? 'خدمات DAMASAVERO' : 'DAMASAVERO services',
+      itemListElement: services.map((s) => ({
+        '@type': 'Offer',
+        itemOffered: {
+          '@type': 'Service',
+          '@id': `${absoluteUrl(`/services/${s.slug}`, lang)}#service`,
+          name: (lang === 'ar' && servicesAr[s.slug]?.name) || s.name,
+          url: absoluteUrl(`/services/${s.slug}`, lang),
+        },
+      })),
+    },
     founder: {
       '@type': 'Person',
       name: 'Osama Tello',

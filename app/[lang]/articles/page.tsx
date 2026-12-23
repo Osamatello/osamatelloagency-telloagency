@@ -5,6 +5,7 @@ import type { Locale } from '@/lib/i18n';
 import { ArticlesIndexView } from '@/components/site/ArticlesIndexView';
 import { articlesAr } from '@/lib/articles-data-ar';
 import { services } from '@/lib/services-data';
+import { servicesAr } from '@/lib/services-data-ar';
 
 export function generateMetadata({ params }: { params: { lang: Locale } }): Metadata {
   const copy =
@@ -58,7 +59,10 @@ export default function ArticlesIndex({ params }: { params: { lang: Locale } }) 
           titleAr: articlesAr[a.slug]?.title,
           excerptAr: articlesAr[a.slug]?.excerpt,
         }))}
-        serviceLinks={services.map((s) => ({ slug: s.slug, name: s.name }))}
+        serviceLinks={services.map((s) => ({
+          slug: s.slug,
+          name: (params.lang === 'ar' && servicesAr[s.slug]?.name) || s.name,
+        }))}
       />
     </>
   );

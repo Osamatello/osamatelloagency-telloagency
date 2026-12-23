@@ -1,5 +1,7 @@
 import { services } from '@/lib/services-data';
 import { articles } from '@/lib/articles-data';
+import { servicesAr } from '@/lib/services-data-ar';
+import { articlesAr } from '@/lib/articles-data-ar';
 
 export const dynamic = 'force-static';
 
@@ -51,6 +53,18 @@ ${services.map((s) => `- [${s.name}](${site}/services/${s.slug}): ${s.metaDescri
 ## Articles
 
 ${articles.map((a) => `- [${a.title}](${site}/articles/${a.slug}): ${a.excerpt}`).join('\n')}
+
+## Arabic (العربية)
+
+Every page is also published in Arabic under /ar.
+
+- [الرئيسية](${site}/ar)
+${services.map((s) => `- [${servicesAr[s.slug]?.name ?? s.name}](${site}/ar/services/${s.slug})`).join('\n')}
+${articles.map((a) => `- [${articlesAr[a.slug]?.title ?? a.title}](${site}/ar/articles/${a.slug})`).join('\n')}
+
+## Optional
+
+- [Full text](${site}/llms-full.txt): every service and article in one Markdown file
 
 ## Contact
 

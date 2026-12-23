@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { pageMetadata } from '@/lib/seo';
+import { ORGANIZATION_REF, WEBSITE_REF, absoluteUrl, pageMetadata } from '@/lib/seo';
 import type { Locale } from '@/lib/i18n';
 
 /**
@@ -18,6 +18,30 @@ export function generateMetadata({ params }: { params: { lang: Locale } }): Meta
   return pageMetadata({ ...copy, path: '/contact', lang: params.lang });
 }
 
-export default function ContactLayout({ children }: { children: React.ReactNode }) {
-  return children;
+export default function ContactLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode;
+  params: { lang: Locale };
+}) {
+  const url = absoluteUrl('/contact', params.lang);
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'ContactPage',
+    '@id': `${url}#webpage`,
+    url,
+    inLanguage: params.lang,
+    isPartOf: WEBSITE_REF,
+    mainEntity: ORGANIZATION_REF,
+  };
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      />
+      {children}
+    </>
+  );
 }

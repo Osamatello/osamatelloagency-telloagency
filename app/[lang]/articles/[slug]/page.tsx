@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { articles, getArticleBySlug } from '@/lib/articles-data';
-import { AREA_SERVED, languageAlternates, localePath } from '@/lib/seo';
+import { ORGANIZATION_REF, WEBSITE_REF, absoluteUrl, breadcrumbSchema, languageAlternates, localePath } from '@/lib/seo';
 import type { Locale } from '@/lib/i18n';
 import { ArticleView } from '@/components/site/ArticleView';
 import { articlesAr } from '@/lib/articles-data-ar';
 import { services } from '@/lib/services-data';
+import { servicesAr } from '@/lib/services-data-ar';
+import { relatedArticleSlugs } from '@/lib/content-links';
 
 export const dynamicParams = false;
 
@@ -48,13 +50,8 @@ export default function ArticlePage({ params }: { params: Params }) {
   if (!article) notFound();
 
   const copy = (params.lang === 'ar' && articlesAr[article.slug]) || article;
-  const url = `https://damasavero.com${localePath(`/articles/${article.slug}`, params.lang)}`;
-  const publisher = {
-    '@type': 'Organization',
-    name: 'DAMASAVERO',
-    url: 'https://damasavero.com',
-    areaServed: AREA_SERVED,
-  };
+  const path = `/articles/${article.slug}`;
+  const url = absoluteUrl(path, params.lang);
 
   // Article, FAQPage and a breadcrumb trail. The FAQ answers are on the page
   // already — this restates them in the form answer engines quote from.
@@ -70,18 +67,17 @@ export default function ArticlePage({ params }: { params: Params }) {
       datePublished: article.published,
       dateModified: article.updated,
       inLanguage: params.lang,
-      author: publisher,
-      publisher,
+      // The generated share card; it is served from the real /en or /ar path.
+      image: `https://damasavero.com/${params.lang}${path}/opengraph-image`,
+      isPartOf: WEBSITE_REF,
+      author: ORGANIZATION_REF,
+      publisher: ORGANIZATION_REF,
       about: copy.topic,
     },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: params.lang === 'ar' ? 'مقالات' : 'Articles', item: `https://damasavero.com${localePath('/articles', params.lang)}` },
-        { '@type': 'ListItem', position: 2, name: copy.title, item: url },
-      ],
-    },
+    breadcrumbSchema(params.lang, [
+      { name: params.lang === 'ar' ? 'مقالات' : 'Articles', path: '/articles' },
+      { name: copy.title, path },
+    ]),
     {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
@@ -104,16 +100,19 @@ export default function ArticlePage({ params }: { params: Params }) {
         en={article}
         ar={articlesAr[article.slug]}
         published={article.published}
+        updated={article.updated}
         readingMinutes={article.readingMinutes}
-        related={articles
-          .filter((other) => other.slug !== article.slug)
-          .slice(0, 3)
+        related={relatedArticleSlugs(article.slug)
+          .flatMap((slug) => getArticleBySlug(slug) ?? [])
           .map((other) => ({
             slug: other.slug,
             title: other.title,
             titleAr: articlesAr[other.slug]?.title,
           }))}
-        serviceLinks={services.map((s) => ({ slug: s.slug, name: s.name }))}
+        serviceLinks={services.map((s) => ({
+          slug: s.slug,
+          name: (params.lang === 'ar' && servicesAr[s.slug]?.name) || s.name,
+        }))}
       />
     </>
   );

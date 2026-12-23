@@ -15,6 +15,7 @@ const UI = {
   en: {
     articles: 'Articles',
     minRead: 'min read',
+    updated: 'Updated',
     keyPoints: 'Key points',
     faq: 'Frequently asked questions',
     related: 'Related capabilities',
@@ -29,6 +30,7 @@ const UI = {
   ar: {
     articles: 'مقالات',
     minRead: 'دقائق قراءة',
+    updated: 'آخر تحديث',
     keyPoints: 'النقاط الأساسية',
     faq: 'أسئلة شائعة',
     related: 'قدرات ذات صلة',
@@ -49,6 +51,7 @@ export function ArticleView({
   en,
   ar,
   published: publishedIso,
+  updated: updatedIso,
   readingMinutes,
   related,
   serviceLinks,
@@ -56,6 +59,7 @@ export function ArticleView({
   en: ArticleContent;
   ar?: ArticleContent;
   published: string;
+  updated: string;
   readingMinutes: number;
   related: ArticleLink[];
   serviceLinks: ServiceLink[];
@@ -65,11 +69,8 @@ export function ArticleView({
   const t = UI[isAr ? 'ar' : 'en'];
   const article = (isAr && ar) || en;
 
-  const published = new Date(publishedIso).toLocaleDateString(t.locale, {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
+  const formatDate = (iso: string) =>
+    new Date(iso).toLocaleDateString(t.locale, { day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
     <article id="articles-page" dir={dir} className="bg-paper text-ink">
@@ -89,7 +90,12 @@ export function ArticleView({
             </h1>
 
             <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.72rem] uppercase tracking-[0.18em] text-[hsl(var(--ds-ink)/0.6)]">
-              <time dateTime={publishedIso}>{published}</time>
+              <time dateTime={publishedIso}>{formatDate(publishedIso)}</time>
+              {updatedIso !== publishedIso ? (
+                <span>
+                  {t.updated} <time dateTime={updatedIso}>{formatDate(updatedIso)}</time>
+                </span>
+              ) : null}
               <span>
                 {readingMinutes} {t.minRead}
               </span>
@@ -135,6 +141,35 @@ export function ArticleView({
                     {paragraph}
                   </p>
                 ))}
+                {section.table ? (
+                  <div className="mt-6 overflow-x-auto">
+                    <table className="w-full min-w-[34rem] border-collapse text-start text-[0.92rem] leading-relaxed">
+                      <thead>
+                        <tr className="border-b border-line">
+                          {section.table.columns.map((column) => (
+                            <th key={column} scope="col" className="py-3 pe-4 text-start font-semibold text-ink">
+                              {column}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {section.table.rows.map(([label, ...cells]) => (
+                          <tr key={label} className="border-b border-line align-top">
+                            <th scope="row" className="py-3 pe-4 text-start font-medium text-ink">
+                              {label}
+                            </th>
+                            {cells.map((cell, i) => (
+                              <td key={i} className="py-3 pe-4 text-[hsl(var(--ds-ink)/0.84)]">
+                                {cell}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
                 {section.list ? (
                   <ul className="mt-5 space-y-3.5">
                     {section.list.map((item) => (

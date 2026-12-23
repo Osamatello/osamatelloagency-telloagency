@@ -56,7 +56,7 @@ export function Header() {
     >
       <div
         className={cn(
-          'container-page flex items-center justify-between gap-8 transition-[height] duration-500',
+          'container-page flex items-center justify-between gap-4 transition-[height] duration-500 xl:gap-8',
           scrolled ? 'h-16' : 'h-20 lg:h-24'
         )}
       >
@@ -64,7 +64,7 @@ export function Header() {
 
         {/* Desktop nav */}
         <nav
-          className="hidden min-w-0 items-center gap-4 lg:flex xl:gap-6 2xl:gap-8"
+          className="hidden min-w-0 items-center gap-3 lg:flex xl:gap-6 2xl:gap-8"
           aria-label="Primary"
         >
           {primaryNav.map((item) => {
@@ -75,7 +75,7 @@ export function Header() {
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'group relative whitespace-nowrap py-1 text-base transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+                  'group relative whitespace-nowrap py-1 text-sm transition-colors xl:text-base duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
                   active ? 'text-ink' : 'text-ink-muted hover:text-ink'
                 )}
               >

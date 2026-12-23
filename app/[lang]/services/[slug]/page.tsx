@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { services, getServiceBySlug } from '@/lib/services-data';
-import { AREA_SERVED, localePath, pageMetadata } from '@/lib/seo';
+import { AREA_SERVED, ORGANIZATION_REF, absoluteUrl, breadcrumbSchema, pageMetadata } from '@/lib/seo';
 import { servicesAr } from '@/lib/services-data-ar';
+import { getArticleBySlug } from '@/lib/articles-data';
+import { articlesAr } from '@/lib/articles-data-ar';
+import { serviceArticleSlugs } from '@/lib/content-links';
 import type { Locale } from '@/lib/i18n';
 import { ServiceDetailPage } from '@/components/site/ServiceDetailPage';
 
@@ -41,22 +44,27 @@ export default function ServicePage({ params }: { params: Params }) {
   const service = serviceFor(params);
   if (!service) notFound();
 
+  const path = `/services/${service.slug}`;
+  const url = absoluteUrl(path, params.lang);
+  const reading = serviceArticleSlugs(service.slug).flatMap((slug) => {
+    const article = getArticleBySlug(slug);
+    if (!article) return [];
+    const copy = (params.lang === 'ar' && articlesAr[slug]) || article;
+    return [{ slug, title: copy.title, topic: copy.topic }];
+  });
+
   // Service + FAQPage markup. The FAQ answers are already on the page, so this
   // only restates them in a form search and answer engines can quote directly.
   const schema = [
     {
       '@context': 'https://schema.org',
       '@type': 'Service',
+      '@id': `${url}#service`,
       name: service.name,
       serviceType: service.tagline,
       description: service.metaDescription,
-      url: `https://damasavero.com${localePath(`/services/${service.slug}`, params.lang)}`,
-      inLanguage: params.lang,
-      provider: {
-        '@type': 'Organization',
-        name: 'DAMASAVERO',
-        url: 'https://damasavero.com',
-      },
+      url,
+      provider: ORGANIZATION_REF,
       areaServed: AREA_SERVED,
     },
     {
@@ -69,6 +77,10 @@ export default function ServicePage({ params }: { params: Params }) {
         acceptedAnswer: { '@type': 'Answer', text: item.a },
       })),
     },
+    breadcrumbSchema(params.lang, [
+      { name: params.lang === 'ar' ? 'الخدمات' : 'Services', path: '/services' },
+      { name: service.name, path },
+    ]),
   ];
 
   return (
@@ -77,7 +89,7 @@ export default function ServicePage({ params }: { params: Params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
       />
-      <ServiceDetailPage service={getServiceBySlug(params.slug)!} />
+      <ServiceDetailPage service={getServiceBySlug(params.slug)!} reading={reading} />
     </>
   );
 }

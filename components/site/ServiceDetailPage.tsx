@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from '@/components/site/LocaleLink';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { SectionHeading } from '@/components/site/SectionHeading';
 import { WorkflowDiagram } from '@/components/site/WorkflowDiagram';
@@ -17,7 +18,15 @@ import { servicesAr } from '@/lib/services-data-ar';
  * `#service-page` opts the route into the dark DAMASAVERO token scope in
  * globals.css, and the fragment atmosphere drifts behind every section.
  */
-export function ServiceDetailPage({ service: base }: { service: ServiceDetail }) {
+export type ServiceReading = { slug: string; title: string; topic: string };
+
+export function ServiceDetailPage({
+  service: base,
+  reading,
+}: {
+  service: ServiceDetail;
+  reading: ServiceReading[];
+}) {
   const { dir, locale } = useI18n();
   const Icon = getIcon(base.icon);
   // Same URL in both languages: the Arabic copy replaces the English one in place.
@@ -137,6 +146,28 @@ export function ServiceDetailPage({ service: base }: { service: ServiceDetail })
 
       {/* ===== FAQ — the homepage accordion ===== */}
       <ServiceFaq faq={service.faq} slug={service.slug} />
+
+      {/* ===== RELATED READING ===== */}
+      {reading.length > 0 ? (
+        <section className="border-t border-line py-16 lg:py-20">
+          <div className="container-tello">
+            <h2 className="eyebrow">{locale === 'ar' ? 'قراءات ذات صلة' : 'Related reading'}</h2>
+            <ul className="mt-8 grid gap-8 sm:grid-cols-3">
+              {reading.map((article) => (
+                <li key={article.slug} className="border-t border-line pt-4">
+                  <span className="text-xs text-ink-muted">{article.topic}</span>
+                  <Link
+                    href={`/articles/${article.slug}`}
+                    className="mt-2 block text-base leading-snug text-ink transition-colors hover:text-brand"
+                  >
+                    {article.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       {/* ===== CTA ===== */}
       <CTASection

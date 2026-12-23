@@ -82,6 +82,36 @@ export const noIndex: Metadata = {
   robots: { index: false, follow: true },
 };
 
+const SITE_URL = 'https://damasavero.com';
+
+/** Absolute URL of an English path in `lang`. */
+export const absoluteUrl = (path: string, lang: Locale = 'en') => `${SITE_URL}${localePath(path, lang)}`;
+
+/** Points at the full Organization node the root layout emits on every page. */
+export const ORGANIZATION_REF = {
+  '@type': 'Organization',
+  '@id': `${SITE_URL}/#organization`,
+  name: 'DAMASAVERO',
+  url: SITE_URL,
+};
+
+export const WEBSITE_REF = { '@id': `${SITE_URL}/#website` };
+
+/** Breadcrumb trail, starting from the homepage. */
+export function breadcrumbSchema(lang: Locale, trail: { name: string; path: string }[]) {
+  const home = { name: lang === 'ar' ? 'الرئيسية' : 'Home', path: '/' };
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [home, ...trail].map((crumb, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: crumb.name,
+      item: absoluteUrl(crumb.path, lang),
+    })),
+  };
+}
+
 /**
  * Where DAMASAVERO actually operates: a Dubai base, every emirate in the UAE,
  * and remote delivery beyond it. Shared so the Organization schema and each

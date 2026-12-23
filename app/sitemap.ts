@@ -5,23 +5,35 @@ import { articles } from '@/lib/articles-data';
 const SITE = 'https://damasavero.com';
 
 /**
+ * When each page's content last changed. Update the date when the copy changes:
+ * search engines stop trusting `lastmod` when every deploy bumps every page.
+ */
+const UPDATED = {
+  home: new Date('2026-10-20'),
+  about: new Date('2026-10-20'),
+  contact: new Date('2026-10-20'),
+  services: new Date('2026-10-20'),
+  serviceDetail: new Date('2026-12-23'),
+};
+
+/**
  * The core pages, the three service-detail routes and the articles, in English
  * and Arabic. Legal pages stay out: they are `noindex` by design.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastModified = new Date();
+  const latestArticle = new Date(articles.map((a) => a.updated).sort().at(-1)!);
   const english: MetadataRoute.Sitemap = [
-    { url: `${SITE}/`, lastModified, changeFrequency: 'weekly', priority: 1 },
-    { url: `${SITE}/services`, lastModified, changeFrequency: 'monthly', priority: 0.9 },
-    { url: `${SITE}/about`, lastModified, changeFrequency: 'monthly', priority: 0.7 },
-    { url: `${SITE}/contact`, lastModified, changeFrequency: 'yearly', priority: 0.6 },
+    { url: `${SITE}/`, lastModified: UPDATED.home, changeFrequency: 'weekly', priority: 1 },
+    { url: `${SITE}/services`, lastModified: UPDATED.services, changeFrequency: 'monthly', priority: 0.9 },
+    { url: `${SITE}/about`, lastModified: UPDATED.about, changeFrequency: 'monthly', priority: 0.7 },
+    { url: `${SITE}/contact`, lastModified: UPDATED.contact, changeFrequency: 'yearly', priority: 0.6 },
     ...services.map((service) => ({
       url: `${SITE}/services/${service.slug}`,
-      lastModified,
+      lastModified: UPDATED.serviceDetail,
       changeFrequency: 'monthly' as const,
       priority: 0.8,
     })),
-    { url: `${SITE}/articles`, lastModified, changeFrequency: 'weekly' as const, priority: 0.7 },
+    { url: `${SITE}/articles`, lastModified: latestArticle, changeFrequency: 'weekly' as const, priority: 0.7 },
     ...articles.map((article) => ({
       url: `${SITE}/articles/${article.slug}`,
       lastModified: new Date(article.updated),

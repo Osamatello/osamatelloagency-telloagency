@@ -7,7 +7,10 @@ const nextConfig = {
   // /consult was retired; /contact is now the single destination for both
   // general enquiries and consultation requests. Keep old links working.
   async redirects() {
-    return [{ source: '/consult', destination: '/contact', permanent: true }];
+    return [
+      { source: '/consult', destination: '/contact', permanent: true },
+      { source: '/ar/consult', destination: '/ar/contact', permanent: true },
+    ];
   },
 };
 

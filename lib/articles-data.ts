@@ -2,6 +2,8 @@ export interface ArticleSection {
   heading: string;
   body: string[];
   list?: string[];
+  /** First column holds the row labels. */
+  table?: { columns: string[]; rows: string[][] };
 }
 
 /** Everything that changes between languages. */
@@ -192,7 +194,7 @@ export const articles: Article[] = [
     excerpt:
       'All three connect your tools. They differ in what happens when the workflow gets complicated, and in how the pricing behaves as volume grows.',
     published: '2026-10-06',
-    updated: '2026-10-12',
+    updated: '2026-12-23',
     readingMinutes: 7,
     answer:
       'Zapier is the fastest to start with and the easiest for non-technical teams, but its per-task pricing becomes expensive at volume. Make offers more logic and branching at lower cost, with a visual canvas that stays readable up to moderate complexity. n8n is the most flexible and the cheapest to run at scale because it can be self-hosted, but it expects more technical capability. For most businesses the real question is not which is best, but which is right for the volume and complexity you will have in a year.',
@@ -204,6 +206,21 @@ export const articles: Article[] = [
       'The platform matters far less than whether the workflow design is sound.',
     ],
     sections: [
+      {
+        heading: 'n8n, Make and Zapier compared',
+        body: ['The short version, with the reasoning for each platform below.'],
+        table: {
+          columns: ['', 'Zapier', 'Make', 'n8n'],
+          rows: [
+            ['Best for', 'Simple workflows, non-technical teams', 'Branching workflows without running infrastructure', 'Complex or high-volume workflows with a technical owner'],
+            ['Pricing model', 'Per task', 'Per operation', 'Pay for a server when self-hosted'],
+            ['Cost at high volume', 'Highest', 'Between the two', 'Lowest, when self-hosted'],
+            ['Logic and branching', 'Awkward once it gets complex', 'Strong, on a visual canvas', 'Strongest, including custom code'],
+            ['Self-hosting', 'No', 'No', 'Yes'],
+            ['Main limitation', 'Cost and complexity ceiling', 'Large scenarios become hard to read', 'Updates, backups and uptime are yours'],
+          ],
+        },
+      },
       {
         heading: 'They solve the same problem differently',
         body: [
