@@ -605,21 +605,3 @@ html:has(#articles-page) footer a[aria-label] img {
 #service-page .service-hero-eyebrow {
   font-size: 0.875rem;
 }
-
-/* Homepage: transform-only entrance, so the hero text is painted at once and
-   never waits for script; demo messages pop in as they arrive. */
-@keyframes hero-rise {
-  from { transform: translateY(28px); }
-  to { transform: none; }
-}
-@keyframes demo-pop {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: none; }
-}
-.hero-rise { animation: hero-rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
-.demo-pop { animation: demo-pop 0.38s cubic-bezier(0.16, 1, 0.3, 1) both; }
-/* The schematics are drawn small elsewhere; on the board they fill their tile. */
-.capability-art svg { max-width: 100%; }
-[dir='rtl'] #home-page {
-  font-family: var(--font-cairo), 'Segoe UI', system-ui, sans-serif;
-}
