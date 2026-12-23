@@ -315,7 +315,7 @@ function Method() {
   const t = dict.home.howItWorks;
   return (
     <section className={SECTION}>
-      <div className="lg:-mb-32 lg:max-w-[46%]">
+      <div className="lg:-mb-20 lg:max-w-[46%]">
         <h2 className={H2}>{t.title}</h2>
         <p className="mt-5 max-w-md text-[1.08rem] leading-relaxed text-ink">{t.subtitle}</p>
       </div>

@@ -623,3 +623,9 @@ html:has(#articles-page) footer a[aria-label] img {
 [dir='rtl'] #home-page {
   font-family: var(--font-cairo), 'Segoe UI', system-ui, sans-serif;
 }
+/* Homepage tiles slide in but are never invisible, so a missed scroll event
+   can not leave an empty stretch. */
+#home-page .reveal-up,
+#home-page .reveal-fade {
+  opacity: 1;
+}
