@@ -43,7 +43,8 @@ function MarqueeRow({ items, reverse }: { items: string[]; reverse: boolean }) {
   // Tripled so the -33.333% loop is seamless.
   const loop = [...items, ...items, ...items];
   return (
-    <div className="mask-fade-edges overflow-hidden border-b border-line pb-4">
+    // Always left-to-right: the loop is a leftward translate, which leaves a gap in RTL.
+    <div dir="ltr" className="mask-fade-edges overflow-hidden border-b border-line pb-4">
       <ul
         className={cn(
           'marquee-track flex w-max items-center gap-x-10 will-change-transform',

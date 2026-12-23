@@ -36,11 +36,8 @@ export function SectionHead({
         {label}
       </span>
       <h2
-        className={cn(
-          'text-display reveal-up mt-5 text-[clamp(1.6rem,3.2vw,2.4rem)]',
-          inView && 'is-in',
-          dark ? 'text-ink-inverse' : 'text-ink'
-        )}
+        // Joined by hand: tailwind-merge reads `text-display` as a colour and drops it.
+        className={`text-display reveal-up mt-5 text-[clamp(1.6rem,3.2vw,2.4rem)] ${inView ? 'is-in' : ''} ${dark ? 'text-ink-inverse' : 'text-ink'}`}
         style={{ transitionDelay: '80ms' }}
       >
         {title}

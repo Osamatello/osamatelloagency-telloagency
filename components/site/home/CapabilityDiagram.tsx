@@ -19,7 +19,7 @@ function Frame({ children }: { children: React.ReactNode }) {
     <svg
       viewBox="0 0 200 104"
       aria-hidden="true"
-      className="h-auto w-full max-w-[8.25rem]"
+      className="h-auto w-full"
       fill="none"
       strokeWidth="1.25"
       strokeLinecap="square"

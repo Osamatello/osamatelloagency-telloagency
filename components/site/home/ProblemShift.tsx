@@ -63,7 +63,7 @@ export function ProblemShift() {
           viewBox="0 0 1000 500"
           preserveAspectRatio="none"
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full"
+          className="absolute inset-0 h-full w-full rtl:-scale-x-100"
           fill="none"
         >
           {TRACES.map((trace, i) => (
@@ -73,6 +73,20 @@ export function ProblemShift() {
               stroke={`hsl(var(--ds-ink) / ${trace.faint ? 0.26 : 0.4})`}
               strokeWidth="1"
               strokeDasharray={trace.dash}
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+
+          {/* live signals: scattered work running into the waist, then out in order */}
+          {TRACES.filter((_, i) => i % 2 === 0).map((trace, i) => (
+            <path key={`signal-${i}`} d={trace.d} className="signal signal-in" style={{ animationDelay: `${-i * 0.47}s` }} vectorEffect="non-scaling-stroke" />
+          ))}
+          {rows.map((pair, i) => (
+            <path
+              key={`rail-${pair.automated}`}
+              d={`M${WAIST_OUT} 250 C ${WAIST_OUT + 90} 250, ${WAIST_OUT + 60} ${50 + i * 100}, ${WAIST_OUT + 150} ${50 + i * 100} H988`}
+              className="signal signal-out"
+              style={{ animationDelay: `${i * 0.36}s` }}
               vectorEffect="non-scaling-stroke"
             />
           ))}

@@ -1,0 +1,502 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { HeroEnvironment } from '@/components/site/HeroEnvironment';
+
+/**
+ * The homepage background: one population of lit 3D blocks that is rebuilt
+ * into a new structure for every section, driven by the scroll position.
+ *
+ *   zigzag (opening) → the DAMASAVERO mark → an integration ring → a skyline →
+ *   chaos sorted into a lattice → a double helix → a calm floor → the mark again
+ *
+ * Raw WebGL2 with one instanced draw call, no library. Every formation is a
+ * list of positions and sizes; the vertex shader moves each block between two
+ * of them with its own delay, arc and tumble. Sections opt in through
+ * `data-visual-state`. Without WebGL2 the original 2D canvas is used.
+ */
+
+/** The official mark sampled to 40×40: 1 = white, 2 = green. */
+const MARK = [
+  '1111111111111111111111111110000000000000',
+  '1111111111111111111111111111110000000000',
+  '1111111111111111111111111111111100000000',
+  '1111111111111111111111111111111110000000',
+  '1111000000000000000000000011111111000000',
+  '1111000000000000000000000000011111100000',
+  '1111000000000000000000000000001111110000',
+  '1111000000000000000000000000000011111000',
+  '1111000000000000000000000000000001111100',
+  '1111000000000000000000000000000001111100',
+  '1111000000000000000000000000000000111110',
+  '1111000000000000000000000000000000011110',
+  '1111000000011111111111111111100000001110',
+  '1111000000011111111111111111111100000111',
+  '1111000000011111111111111111111110000011',
+  '1111000000011111111111111111111111000011',
+  '1111000000011110000000000000111111100001',
+  '1111000000011110000000000000001111100001',
+  '1111000000011110000000000000000111110001',
+  '1111000000011111000000000000000000110000',
+  '1111000000011111110000000000000000010000',
+  '1111000000011111111000000000000000000000',
+  '1111000000000111111110000000000000000000',
+  '1111000000000011111111100000000000000000',
+  '1111000000000000111111110000000000000000',
+  '1111000000000000001111111100000000000000',
+  '1111000000000000000111111111000000000000',
+  '1111000000000000000001111111100000000000',
+  '1111000000000000000000011111111000000000',
+  '1111000000000000000000001111111110000000',
+  '1111000000000000000000000011111111000000',
+  '1111111111111111100000000000111111220000',
+  '1111111111111110000000000000011112222200',
+  '1111111111111100000000000000000122222200',
+  '1111111111110000000000000000000222222000',
+  '0000000000000000000000000000022222220000',
+  '0000000000000000222222222222222222200000',
+  '0000000000000002222222222222222222000000',
+  '0000000000000222222222222222222220000000',
+  '0000000000002222222222222222220000000000',
+];
+
+const VERT = `#version 300 es
+layout(location=0) in vec3 aPos;
+layout(location=1) in vec3 aNormal;
+layout(location=2) in vec3 iPosA;
+layout(location=3) in vec3 iSizeA;
+layout(location=4) in vec3 iPosB;
+layout(location=5) in vec3 iSizeB;
+layout(location=6) in vec4 iSeed;
+layout(location=7) in vec2 iTone;
+uniform float uMix, uTime, uAspect, uMotion;
+uniform vec4 uCenterA, uCenterB;   // xyz + scale
+uniform vec4 uTurnA, uTurnB;       // rotY, rotX, wave, looseness
+uniform vec3 uPointer;             // xy world, z strength
+out vec3 vNormal; out vec3 vWorld; out float vTone; out float vHeat;
+mat3 rotY(float a){float c=cos(a),s=sin(a);return mat3(c,0.,-s,0.,1.,0.,s,0.,c);}
+mat3 rotX(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);}
+mat3 rotZ(float a){float c=cos(a),s=sin(a);return mat3(c,s,0.,-s,c,0.,0.,0.,1.);}
+vec3 place(vec3 p, vec4 centre, vec4 turn, mat3 m){
+  p.y += sin(p.x*.9+uTime*.9)*cos(p.z*.7+uTime*.6)*turn.z;
+  return m*p*centre.w+centre.xyz;
+}
+void main(){
+  float t = clamp(uMix*1.7-iSeed.x*.7,0.,1.);
+  t = t*t*(3.-2.*t);
+  float arc = sin(t*3.14159);
+  mat3 ma = rotX(uTurnA.y)*rotY(uTurnA.x), mb = rotX(uTurnB.y)*rotY(uTurnB.x);
+  vec3 p = mix(place(iPosA,uCenterA,uTurnA,ma), place(iPosB,uCenterB,uTurnB,mb), t);
+  p += (iSeed.yzw-.5)*vec3(5.,3.6,5.)*arc;
+  float loose = mix(uTurnA.w,uTurnB.w,t);
+  p += vec3(sin(uTime*.5+iSeed.y*40.),cos(uTime*.42+iSeed.z*40.),sin(uTime*.37+iSeed.w*40.))*(.012+loose*.32)*uMotion;
+  vec2 away = p.xy-uPointer.xy;
+  float push = exp(-dot(away,away)*.75)*uPointer.z;
+  p.xy += normalize(away+.0001)*push*1.15;
+  p.z += push*(.6+iSeed.w*1.8);
+  float spin = (arc*5.+loose*(3.+uTime*.25)+push*2.6)*(iSeed.y-.5)*2.;
+  mat3 own = rotZ(spin)*rotX(spin*.7);
+  vec3 size = mix(iSizeA*uCenterA.w,iSizeB*uCenterB.w,t);
+  // Blend the two frames and re-square them so faces stay flat mid-flight.
+  vec3 x = normalize(mix(ma[0],mb[0],t)+vec3(1e-4)), y = normalize(mix(ma[1],mb[1],t)+vec3(0.,1e-4,0.));
+  vec3 z = normalize(cross(x,y)); y = cross(z,x);
+  mat3 basis = mat3(x,y,z)*own;
+  vec3 world = p+basis*(aPos*size);
+  vNormal = basis*aNormal; vWorld = world; vTone = iTone.x; vHeat = arc*.6+push+iTone.y*(.5+.5*sin(uTime*1.6+iSeed.x*50.));
+  float d = 10.-world.z;
+  gl_Position = vec4(world.x*2./uAspect, world.y*2., (d-1.)*1.02-.4, d);
+}`;
+
+const FRAG = `#version 300 es
+precision highp float;
+in vec3 vNormal; in vec3 vWorld; in float vTone; in float vHeat;
+uniform float uLight, uTint;
+uniform vec3 uLamp;
+out vec4 color;
+const vec3 GROUND = vec3(.062,.079,.071);
+void main(){
+  vec3 n = normalize(vNormal), v = normalize(vec3(0.,0.,10.)-vWorld);
+  vec3 l = normalize(vec3(-.45,.75,.7));
+  vec3 toLamp = uLamp-vWorld;
+  float lamp = 1./(1.+dot(toLamp,toLamp)*.35);
+  vec3 ivory = vec3(.93,.92,.87), mint = vec3(.40,.71,.56), forest = vec3(.13,.31,.23);
+  vec3 base = vTone<.5 ? mix(forest,mint,vTone*2.) : mix(mint,ivory,vTone*2.-1.);
+  // Away from the mark the blocks go deep green, so type stays readable on top.
+  base = mix(base, mix(forest*.75, mint, smoothstep(.93,1.,vTone)*.9+step(vTone,.5)*.35), uTint);
+  float diff = max(dot(n,l),0.);
+  float spec = pow(max(dot(reflect(-l,n),v),0.),28.);
+  float rim = pow(1.-max(dot(n,v),0.),3.);
+  vec3 c = base*(.17+diff*.85)+spec*.4+rim*mint*.28;
+  c += mint*lamp*max(dot(n,normalize(toLamp)),0.)*1.5;
+  c += mint*vHeat*.42;
+  float depth = clamp((-vWorld.z-1.)*.085,0.,.88);
+  c = mix(c,GROUND,depth);
+  color = vec4(mix(GROUND,c,uLight),1.);
+}`;
+
+type Formation = {
+  pos: Float32Array;
+  size: Float32Array;
+  centre: [number, number, number, number];
+  /** base rotY, base rotX, wave height, looseness */
+  turn: [number, number, number, number];
+  /** constant rotation speed, and how far it sways instead of turning */
+  spin: number;
+  sway: number;
+  light: number;
+  /** The mark and the opening keep the brand's ivory; everything else is green. */
+  isMark?: boolean;
+};
+
+const rand = (seed: number) => {
+  const v = Math.sin(seed * 91.713) * 43758.5453;
+  return v - Math.floor(v);
+};
+const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const ease = (v: number) => v * v * (3 - 2 * v);
+
+/** Marks sit on white (1) or green (2) cells; the tone has to follow the cell. */
+function markCells() {
+  const cells: { x: number; y: number; green: boolean }[] = [];
+  MARK.forEach((row, r) => {
+    for (let c = 0; c < row.length; c++) if (row[c] !== '0') cells.push({ x: c - 19.5, y: 19.5 - r, green: row[c] === '2' });
+  });
+  return cells;
+}
+
+function buildFormations(layers: number, aspect: number, rtl: boolean) {
+  const cells = markCells();
+  const n = cells.length * layers;
+  const compact = aspect < 0.8;
+  const W = 10 * aspect; // visible width in world units at z = 0
+  const side = rtl ? -1 : 1;
+
+  const make = (
+    at: (i: number, a: number, b: number, c: number) => [number, number, number, number, number, number],
+    rest: Omit<Formation, 'pos' | 'size'>
+  ): Formation => {
+    const pos = new Float32Array(n * 3), size = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const v = at(i, rand(i + 1), rand(i + 7001), rand(i + 13007));
+      pos.set([v[0], v[1], v[2]], i * 3);
+      size.set([v[3], v[4], v[5]], i * 3);
+    }
+    return { pos, size, ...rest };
+  };
+
+  // 0. The opening: the site's own zigzag, now a ribbon with depth.
+  const zigzag = make((i, a, b, c) => {
+    const s = i / n;
+    const wave = (s * (compact ? 2.35 : 3.2)) % 1;
+    const z = 1 - 4 * Math.abs(wave - 0.5);
+    const k = 0.05 + c * c * 0.2;
+    const x = compact ? z * W * 0.34 : (s - 0.5) * W * 1.04;
+    const y = compact ? (0.5 - s) * 9 : z * 2.9;
+    return [x + (a - 0.5) * 0.9, y + (b - 0.5) * 0.9, (c - 0.5) * 3, k * (a > 0.7 ? 2.4 : 1), k, k];
+  }, { centre: [0, 0, 0, 1], turn: [0, 0, 0, 0.35], spin: 0, sway: 0.08, light: 0.9, isMark: true });
+
+  // 1 & 7. The mark, extruded.
+  const u = 1 / 40;
+  const markAt = (i: number): [number, number, number, number, number, number] => {
+    const cell = cells[Math.floor(i / layers)];
+    const layer = i % layers;
+    return [cell.x * u, cell.y * u, (layer - (layers - 1) / 2) * u * 1.6 + (cell.green ? u * 2.4 : 0), u * 0.9, u * 0.9, u * 1.45];
+  };
+  const mark = make(markAt, {
+    centre: compact ? [0, 2.35, 0, 2.7] : [side * W * 0.275, 2.42, 0, Math.min(3.05, W * 0.21)],
+    turn: [-0.42 * side, 0.1, 0, 0], spin: 0, sway: 0.34, light: 1, isMark: true,
+  });
+  const finale = make(markAt, {
+    centre: [0, compact ? 2 : 1.75, 0, compact ? 2.9 : 3.9],
+    turn: [0, 0.06, 0, 0], spin: 0, sway: 0.5, light: 1, isMark: true,
+  });
+
+  // 2. One ecosystem: a ring with a second, crossed orbit of small blocks.
+  const ring = make((i, a, b, c) => {
+    const th = a * Math.PI * 2;
+    if (i % 4 === 0) {
+      const r = 1.28 + (b - 0.5) * 0.04;
+      return [Math.cos(th) * r, Math.sin(th) * r * 0.42, Math.sin(th) * r, 0.018, 0.018, 0.018];
+    }
+    const tube = b * Math.PI * 2, r = 1 + Math.cos(tube) * 0.1;
+    const k = 0.018 + c * c * 0.04;
+    return [Math.cos(th) * r, Math.sin(tube) * 0.1, Math.sin(th) * r, k * 1.7, k, k];
+  }, { centre: [0, 0.1, -7.5, compact ? 4 : Math.min(8.6, W * 0.55)], turn: [0, 0.5, 0, 0], spin: 0.16, sway: 0, light: compact ? 0.6 : 0.85 });
+
+  // 3. A skyline, with one tower that needs no caption in Dubai.
+  const spire = Math.floor(n * 0.16);
+  const skyline = make((i, a, b, c) => {
+    if (i < spire) {
+      const s = i / spire;
+      const r = 0.62 * Math.pow(1 - s, 1.25) + 0.02;
+      const th = (i % 3) * ((Math.PI * 2) / 3) + 0.5;
+      const step = Math.floor(s * 26) / 26;
+      return [Math.cos(th) * r * 0.62, step * 7.2, Math.sin(th) * r * 0.62, Math.max(0.05, r * 0.72), 0.27, Math.max(0.05, r * 0.72)];
+    }
+    const gx = (a - 0.5) * 26, gz = -b * 15 + 3.2;
+    const x = Math.round(gx / 0.52) * 0.52, z = Math.round(gz / 0.52) * 0.52;
+    const near = Math.exp(-(x * x + z * z) * 0.035);
+    const h = 0.12 + rand(x * 3.1 + z * 7.7 + 50) * (0.7 + near * 2.4);
+    if (i % 5 === 0) return [x, h + 0.25 + c * 2.6, z, 0.035, 0.035, 0.035];
+    return [x, h * c, z, 0.36, Math.max(0.06, h * 0.32), 0.36];
+  }, { centre: [compact ? 0 : side * W * 0.2, -4.9, -2.6, 1], turn: [0.35, 0.16, 0, 0], spin: 0, sway: 0.16, light: compact ? 0.6 : 0.8 });
+
+  // 4. The shift: scattered on one side, an exact lattice on the other.
+  const half = Math.floor(n * 0.42);
+  const g = Math.ceil(Math.cbrt((n - half) / 2.4));
+  const shift = make((i, a, b, c) => {
+    if (i < half) {
+      const k = 0.05 + c * 0.16;
+      return [-side * (0.12 + a * 0.44) * W, (b - 0.5) * 9.5, (c - 0.5) * 6 - 1, k * 1.6, k, k * 0.7];
+    }
+    const j = i - half;
+    const cx = j % g, cy = Math.floor(j / g) % Math.ceil(g * 1.6), cz = Math.floor(j / (g * Math.ceil(g * 1.6)));
+    return [side * W * 0.27 + (cx - g / 2) * 0.4, (cy - g * 0.8) * 0.4, cz * 0.4 - 3, 0.13, 0.13, 0.13];
+  }, { centre: [0, 0, -2.5, 1.15], turn: [0, 0, 0, 0.12], spin: 0, sway: 0.05, light: compact ? 0.5 : 0.62 });
+
+  // 5. Work in motion: a double helix running the width of the page.
+  const helix = make((i, a, b, c) => {
+    const x = (a - 0.5) * (compact ? 14 : W * 1.3);
+    if (i % 9 === 0) {
+      const th = Math.round(x / 0.6) * 0.6 * 0.95, f = b * 2 - 1;
+      return [Math.round(x / 0.6) * 0.6, Math.cos(th) * 1.75 * f, Math.sin(th) * 1.75 * f, 0.05, 0.05, 0.05];
+    }
+    const th = x * 0.95 + (i % 2) * Math.PI;
+    const k = 0.06 + c * 0.1;
+    return [x, Math.cos(th) * 1.75 + (b - 0.5) * 0.3, Math.sin(th) * 1.75 + (c - 0.5) * 0.3, k * 1.9, k, k];
+  }, { centre: [0, -0.4, -2, 1], turn: [0, 0.2, 0, 0], spin: 0, sway: 0.2, light: compact ? 0.5 : 0.8 });
+
+  // 6. Settled: a quiet floor that breathes.
+  const cols = Math.ceil(Math.sqrt(n * 1.9));
+  const floor = make((i, a, b, c) => {
+    const x = (i % cols) - cols / 2, z = Math.floor(i / cols);
+    return [x * 0.36, 0, 3.2 - z * 0.36, 0.27, 0.07 + c * 0.22, 0.27];
+  }, { centre: [0, -3.9, -1, 1], turn: [0, 0.12, 0.32, 0], spin: 0, sway: 0.05, light: compact ? 0.6 : 0.8 });
+
+  const seed = new Float32Array(n * 4), tone = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    seed.set([rand(i + 31), rand(i + 577), rand(i + 1301), rand(i + 2203)], i * 4);
+    const cell = cells[Math.floor(i / layers)];
+    tone.set([cell.green ? 0.44 : 0.86 + rand(i + 91) * 0.14, i % 13 === 0 ? 1 : 0], i * 2);
+  }
+  return { n, seed, tone, zigzag, stages: [mark, ring, skyline, shift, helix, floor, floor, finale] };
+}
+
+function cubeGeometry() {
+  const out: number[] = [];
+  const faces: [number[], number[], number[]][] = [
+    [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]],
+    [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
+    [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]],
+  ];
+  for (const [nrm, u, v] of faces)
+    for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]])
+      out.push(...[0, 1, 2].map((k) => (nrm[k] + u[k] * a + v[k] * b) / 2), ...nrm);
+  return new Float32Array(out);
+}
+
+export function SystemField() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [fallback, setFallback] = useState(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' });
+    if (!gl) { setFallback(true); return; }
+
+    const program = gl.createProgram()!;
+    for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
+      const shader = gl.createShader(type)!;
+      gl.shaderSource(shader, src);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error('SystemField', gl.getProgramInfoLog(program));
+      setFallback(true);
+      return;
+    }
+    gl.useProgram(program);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
+    gl.clearColor(0, 0, 0, 0);
+    const uniform = (name: string) => gl.getUniformLocation(program, name);
+    const U = {
+      mix: uniform('uMix'), time: uniform('uTime'), aspect: uniform('uAspect'), motion: uniform('uMotion'),
+      cA: uniform('uCenterA'), cB: uniform('uCenterB'), tA: uniform('uTurnA'), tB: uniform('uTurnB'),
+      pointer: uniform('uPointer'), light: uniform('uLight'), tint: uniform('uTint'), lamp: uniform('uLamp'),
+    };
+
+    const attribute = (slot: number, parts: number, divisor: number, stride = 0, offset = 0) => {
+      gl.enableVertexAttribArray(slot);
+      gl.vertexAttribPointer(slot, parts, gl.FLOAT, false, stride, offset);
+      gl.vertexAttribDivisor(slot, divisor);
+    };
+    const cube = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, cube);
+    gl.bufferData(gl.ARRAY_BUFFER, cubeGeometry(), gl.STATIC_DRAW);
+    attribute(0, 3, 0, 24, 0);
+    attribute(1, 3, 0, 24, 12);
+    const seedBuffer = gl.createBuffer(), toneBuffer = gl.createBuffer();
+    // One position and one size buffer per formation, bound to slot A or B on demand.
+    let buffers = new Map<Formation, [WebGLBuffer, WebGLBuffer]>();
+
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rtl = document.documentElement.dir === 'rtl';
+    let field: ReturnType<typeof buildFormations> | null = null;
+    let width = 0, height = 0, aspect = 1, ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+    let sections: { top: number; height: number; stage: number }[] = [];
+    let boundA: Formation | null = null, boundB: Formation | null = null;
+
+    const upload = (f: Formation) => {
+      const pair = [gl.createBuffer()!, gl.createBuffer()!] as [WebGLBuffer, WebGLBuffer];
+      [f.pos, f.size].forEach((data, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, pair[i]); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); });
+      buffers.set(f, pair);
+      return pair;
+    };
+    const bind = (f: Formation, slot: number) => {
+      const pair = buffers.get(f) ?? upload(f);
+      gl.bindBuffer(gl.ARRAY_BUFFER, pair[0]); attribute(slot, 3, 1);
+      gl.bindBuffer(gl.ARRAY_BUFFER, pair[1]); attribute(slot + 1, 3, 1);
+    };
+
+    const measure = () => {
+      sections = Array.from(document.querySelectorAll<HTMLElement>('[data-visual-state]'))
+        .map((el) => ({ top: el.getBoundingClientRect().top + window.scrollY, height: el.offsetHeight, stage: Number(el.dataset.visualState) }))
+        .sort((a, b) => a.top - b.top);
+    };
+    const resize = () => {
+      const nextAspect = window.innerWidth / window.innerHeight;
+      const rebuild = !field || window.innerWidth !== width;
+      width = window.innerWidth; height = window.innerHeight; aspect = nextAspect;
+      canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      if (rebuild) {
+        buffers.forEach((pair) => pair.forEach((b) => gl.deleteBuffer(b)));
+        buffers = new Map(); boundA = boundB = null;
+        field = buildFormations(width < 768 ? 2 : 4, aspect, rtl);
+        gl.bindBuffer(gl.ARRAY_BUFFER, seedBuffer); gl.bufferData(gl.ARRAY_BUFFER, field.seed, gl.STATIC_DRAW); attribute(6, 4, 1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, toneBuffer); gl.bufferData(gl.ARRAY_BUFFER, field.tone, gl.STATIC_DRAW); attribute(7, 2, 1);
+      }
+      measure();
+    };
+
+    /** Which two formations the scroll position sits between, and how far. */
+    const locate = () => {
+      const line = window.scrollY + height * 0.62;
+      const reach = height * 0.36;
+      for (let i = 1; i < sections.length; i++) {
+        const p = (line - (sections[i].top - reach)) / (reach * 2);
+        if (p < 0) return { a: sections[i - 1].stage, b: sections[i - 1].stage, p: 0 };
+        if (p < 1) return { a: sections[i - 1].stage, b: sections[i].stage, p };
+      }
+      const end = sections[sections.length - 1]?.stage ?? 0;
+      return { a: end, b: end, p: 0 };
+    };
+
+    const target = { x: 0, y: 0, on: 0 }, pointer = { x: 0, y: 0, on: 0 };
+    const onPointer = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
+      target.x = (e.clientX / width - 0.5) * 10 * aspect;
+      target.y = (0.5 - e.clientY / height) * 10;
+      target.on = 1;
+    };
+    const onLeave = () => { target.on = 0; };
+
+    const started = performance.now();
+    let frame = 0, last = started, shownP = -1, slow = 0, frames = 0;
+
+    const turnOf = (f: Formation, t: number): [number, number, number, number] =>
+      [f.turn[0] + t * f.spin + Math.sin(t * 0.45) * f.sway + pointer.x * pointer.on * 0.02, f.turn[1] - pointer.y * pointer.on * 0.018, f.turn[2], f.turn[3]];
+
+    /** The two marks belong to their sections, so they travel with the page. */
+    const anchor = (f: Formation): [number, number, number, number] => {
+      let shift = 0;
+      if (field && f === field.stages[0]) shift = window.scrollY;
+      const end = sections[sections.length - 1];
+      if (field && end && f === field.stages[7]) shift = window.scrollY - Math.max(0, end.top + end.height / 2 - height / 2);
+      return [f.centre[0], f.centre[1] + (shift / height) * 10, f.centre[2], f.centre[3]];
+    };
+
+    const render = (now: number) => {
+      if (!field) return;
+      const t = reduced ? 0 : (now - started) / 1000;
+      const intro = reduced ? 1 : clamp((t - 0.5) / 2.3);
+      const at = locate();
+      let A = field.stages[at.a], B = field.stages[at.b], p = ease(at.p);
+      if (at.a === 0 && at.p === 0 && intro < 1) { A = field.zigzag; B = field.stages[0]; p = intro; }
+      // Ease toward the scroll position so a fast flick still reads as motion.
+      if (A !== boundA || B !== boundB) {
+        shownP = B === boundA && A !== B ? 1 : A === boundB && A !== B ? 0 : shownP < 0 || A === B ? p : clamp(shownP);
+        bind(A, 2); bind(B, 4); boundA = A; boundB = B;
+      }
+      shownP += (p - shownP) * (reduced ? 1 : 0.16);
+
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniform1f(U.mix, shownP);
+      gl.uniform1f(U.time, t);
+      gl.uniform1f(U.aspect, aspect);
+      gl.uniform1f(U.motion, reduced ? 0 : 1);
+      gl.uniform4fv(U.cA, anchor(A));
+      gl.uniform4fv(U.cB, anchor(B));
+      gl.uniform4fv(U.tA, turnOf(A, t));
+      gl.uniform4fv(U.tB, turnOf(B, t));
+      gl.uniform3f(U.pointer, pointer.x, pointer.y, pointer.on);
+      gl.uniform3f(U.lamp, pointer.on > 0.05 ? pointer.x : Math.sin(t * 0.6) * 4, pointer.on > 0.05 ? pointer.y : 1.5, 2.2);
+      gl.uniform1f(U.light, A.light + (B.light - A.light) * shownP);
+      const tint = (f: Formation) => (f.isMark ? 0 : 1);
+      gl.uniform1f(U.tint, tint(A) + (tint(B) - tint(A)) * shownP);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, field.n);
+    };
+
+    const loop = (now: number) => {
+      frame = requestAnimationFrame(loop);
+      // A weak GPU gets a lower resolution rather than a stutter.
+      const dt = now - last; last = now;
+      if (++frames > 30 && dt < 400) slow = dt > 30 ? slow + 1 : Math.max(0, slow - 1);
+      if (slow > 40 && ratio > 0.7) { ratio *= 0.72; slow = 0; frames = 0; resize(); }
+      pointer.x += (target.x - pointer.x) * 0.12;
+      pointer.y += (target.y - pointer.y) * 0.12;
+      pointer.on += (target.on - pointer.on) * 0.08;
+      render(now);
+    };
+
+    const still = () => render(performance.now());
+    resize();
+    // Fonts, images and the accordion all move section edges after first paint.
+    const observer = new ResizeObserver(() => { measure(); if (reduced) still(); });
+    observer.observe(document.body);
+    window.addEventListener('resize', resize);
+    const onVisibility = () => {
+      cancelAnimationFrame(frame);
+      if (!document.hidden && !reduced) { last = performance.now(); frame = requestAnimationFrame(loop); }
+    };
+    if (reduced) {
+      still();
+      window.addEventListener('scroll', still, { passive: true });
+    } else {
+      frame = requestAnimationFrame(loop);
+      window.addEventListener('pointermove', onPointer, { passive: true });
+      document.documentElement.addEventListener('pointerleave', onLeave);
+      document.addEventListener('visibilitychange', onVisibility);
+    }
+
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('scroll', still);
+      window.removeEventListener('pointermove', onPointer);
+      document.documentElement.removeEventListener('pointerleave', onLeave);
+      document.removeEventListener('visibilitychange', onVisibility);
+      buffers.forEach((pair) => pair.forEach((b) => gl.deleteBuffer(b)));
+      [cube, seedBuffer, toneBuffer].forEach((b) => gl.deleteBuffer(b));
+      gl.deleteProgram(program);
+    };
+  }, []);
+
+  if (fallback) return <HeroEnvironment />;
+  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 h-[100dvh] w-screen" />;
+}

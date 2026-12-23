@@ -9,6 +9,21 @@ import { SectionHead } from './SectionHead';
 
 import { CapabilityDiagram } from './CapabilityDiagram';
 
+/** Tilts a panel toward the cursor and moves its light with it. */
+const tilt = (e: React.PointerEvent<HTMLElement>) => {
+  if (e.pointerType === 'touch') return;
+  const el = e.currentTarget, r = el.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  el.style.setProperty('--tilt-y', `${(x - 0.5) * 9}deg`);
+  el.style.setProperty('--tilt-x', `${(0.5 - y) * 9}deg`);
+  el.style.setProperty('--glow-x', `${x * 100}%`);
+  el.style.setProperty('--glow-y', `${y * 100}%`);
+};
+const level = (e: React.PointerEvent<HTMLElement>) => {
+  e.currentTarget.style.setProperty('--tilt-x', '0deg');
+  e.currentTarget.style.setProperty('--tilt-y', '0deg');
+};
+
 /** Spatial capability field: six persistent points aligned into three paired rows. */
 export function Capabilities() {
   const { dict, dir } = useI18n();
@@ -33,11 +48,13 @@ export function Capabilities() {
             >
               <Link
                 href={item.href}
-                className="group block h-full border-t border-line pt-4 transition-transform duration-300 hover:-translate-y-1 sm:pt-5"
+                onPointerMove={tilt}
+                onPointerLeave={level}
+                className="tilt-panel group block h-full border-t border-line p-5 sm:p-6"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
-                    <div className="mb-3.5 opacity-100">
+                    <div className="diagram-draw mb-5 max-w-[14rem]" style={{ transitionDelay: `${250 + index * 110}ms` }}>
                       <CapabilityDiagram index={index} />
                     </div>
                     <h3 className="text-[clamp(1.05rem,2vw,1.3rem)] font-medium leading-tight text-ink transition-colors duration-300 group-hover:text-brand rtl:leading-[1.35]">

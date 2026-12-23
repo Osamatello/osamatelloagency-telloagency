@@ -1,10 +1,10 @@
 'use client';
 
 import Link from '@/components/site/LocaleLink';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { cn } from '@/lib/utils';
-import { HeroEnvironment } from '@/components/site/HeroEnvironment';
+import { SystemField } from './SystemField';
 import { BusinessAutomationDemo } from '@/components/site/BusinessAutomationDemo';
 import { IntegrationRail } from './IntegrationRail';
 import { Capabilities } from './Capabilities';
@@ -28,13 +28,7 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
 
   const titleLines = home.hero.title.split('\n');
 
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    const r = requestAnimationFrame(() => setShown(true));
-    return () => cancelAnimationFrame(r);
-  }, []);
-
-  const rd = (ms: number) => ({ transitionDelay: `${ms}ms` });
+  const rd = (ms: number) => ({ animationDelay: `${ms}ms` });
 
   // The homepage FAQ, restated for search and answer engines.
   const faqSchema = {
@@ -53,38 +47,38 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
-      <HeroEnvironment />
+      <SystemField />
       <section id="home-page" data-visual-state="0" className="relative isolate -mt-16 flex min-h-0 items-center overflow-hidden bg-transparent text-ink sm:min-h-[100svh] lg:-mt-[72px]">
-        <div className="container-page relative z-10 w-full pb-6 pt-28 sm:translate-y-0 sm:pb-[clamp(1.75rem,6.6svh,3.5rem)] sm:pt-[clamp(4.5rem,12.2svh,7.5rem)]">
-          <span className={cn('eyebrow reveal-up', shown && 'is-in')} style={rd(60)}>
+        <div className="container-page relative z-10 w-full pb-6 pt-[43svh] sm:translate-y-0 sm:pb-[clamp(1.75rem,6.6svh,3.5rem)] sm:pt-[clamp(4.5rem,12.2svh,7.5rem)]">
+          <span className={'eyebrow hero-in'} style={rd(60)}>
             {home.hero.eyebrow}
           </span>
 
           <h1 className="text-display mt-[clamp(1rem,3.1svh,1.75rem)] text-ink text-[clamp(2.35rem,5.6vw,min(4.5rem,9.2svh))]">
             {titleLines.map((line, i) => (
-              <span key={i} className={cn('reveal-line block', shown && 'is-in')} style={rd(180 + i * 90)}>
+              <span key={i} className={'hero-line block'} style={rd(180 + i * 90)}>
                 <span>{line}</span>
               </span>
             ))}
-            <span className={cn('reveal-line block', shown && 'is-in')} style={rd(180 + titleLines.length * 90)}>
+            <span className={'hero-line block'} style={rd(180 + titleLines.length * 90)}>
               <span className="text-brand">{home.hero.titleAccent}</span>
             </span>
           </h1>
 
           <div className="mt-12 grid gap-x-8 gap-y-12 lg:mt-[clamp(1.75rem,6.6svh,4rem)] lg:grid-cols-12">
             {home.hero.subtitle ? (
-              <p className={cn('reveal-up self-end text-[0.98rem] leading-relaxed text-ink-muted lg:col-span-4', shown && 'is-in')} style={rd(560)}>
+              <p className={'hero-in self-end text-[0.98rem] leading-relaxed text-ink-muted lg:col-span-4'} style={rd(560)}>
                 {home.hero.subtitle}
               </p>
             ) : null}
 
-            <div className={cn('reveal-fade lg:col-span-5 lg:col-start-8', shown && 'is-in')} style={rd(680)}>
+            <div className={'hero-in lg:col-span-5 lg:col-start-8'} style={rd(680)}>
               <BusinessAutomationDemo />
             </div>
           </div>
 
           <div className="mt-7 flex flex-col gap-9 border-t border-line pt-6 sm:mt-[clamp(1.4rem,5svh,3rem)] sm:pt-[clamp(1rem,3.2svh,2rem)] lg:flex-row lg:items-center lg:justify-between">
-            <div className={cn('reveal-up flex flex-col gap-3 sm:flex-row', shown && 'is-in')} style={rd(820)}>
+            <div className={'hero-in flex flex-col gap-3 sm:flex-row'} style={rd(820)}>
               <Link href="/contact" className="btn-primary">
                 {home.hero.primaryCta}
                 <Arrow className="h-4 w-4" />
@@ -94,7 +88,7 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
               </Link>
             </div>
 
-            <dl className={cn('reveal-up flex flex-wrap gap-x-9 gap-y-4', shown && 'is-in')} style={rd(900)}>
+            <dl className={'hero-in flex flex-wrap gap-x-9 gap-y-4'} style={rd(900)}>
               {stats.map((s) => (
                 <div key={s.label} className="flex items-baseline gap-2.5">
                   <dt className="text-display text-2xl text-brand">{s.value}</dt>
@@ -140,8 +134,9 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
           </div>
         </section>
 
+        {/* The blocks rebuild the mark in the space above the closing line. */}
         <section data-visual-state="7" className="relative overflow-hidden">
-          <div className="container-page relative z-10 border-t border-line py-14 sm:py-18 lg:py-20">
+          <div className="container-page relative z-10 border-t border-line pb-14 pt-[48svh] sm:pb-18 lg:pb-20 lg:pt-[56svh]">
             <HomeCta />
           </div>
         </section>
@@ -208,7 +203,7 @@ function HomeCta() {
       <div className="lg:col-span-6">
         <span className={cn('eyebrow reveal-up', inView && 'is-in')}>{t.eyebrow}</span>
         <h2
-          className={cn('text-display reveal-up mt-6 whitespace-pre-line text-[clamp(1.9rem,4.4vw,3.25rem)] text-ink', inView && 'is-in')}
+          className={`text-display reveal-up mt-6 whitespace-pre-line text-[clamp(1.9rem,4.4vw,3.25rem)] text-ink ${inView ? 'is-in' : ''}`}
           style={{ transitionDelay: '80ms' }}
         >
           {t.title}
