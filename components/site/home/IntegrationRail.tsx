@@ -3,7 +3,6 @@
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { useInView } from '@/lib/useInView';
 import { cn } from '@/lib/utils';
-import { SectionHead } from './SectionHead';
 
 /**
  * Integrations — a slow two-row drift of recognizable platform marks,
@@ -19,21 +18,15 @@ export function IntegrationRail() {
   const rowB = t.items.slice(mid);
 
   return (
-    <div>
-      <SectionHead label={t.eyebrow} title={t.title} lead={t.subtitle} />
+    <div className="overflow-hidden rounded-[10px] bg-[hsl(158_12%_12%)] py-7 sm:py-8">
+      <h2 className="px-5 text-[1.08rem] font-medium leading-snug text-ink sm:px-7">{t.title}</h2>
 
       <div
         ref={ref}
-        className={cn('reveal-fade mt-10 space-y-4 sm:mt-12', inView && 'is-in')}
+        className={cn('reveal-fade mt-7 space-y-5', inView && 'is-in')}
       >
         <MarqueeRow items={rowA} reverse={false} />
         <MarqueeRow items={rowB} reverse />
-      </div>
-
-      <div className="mt-8 flex items-center gap-4 text-[0.68rem] font-medium uppercase tracking-[0.2em] text-ink-faint">
-        <span className="h-px flex-1 bg-line" />
-        <span className="whitespace-nowrap text-brand">{t.operatingLayer}</span>
-        <span className="h-px flex-1 bg-line" />
       </div>
     </div>
   );
@@ -43,7 +36,7 @@ function MarqueeRow({ items, reverse }: { items: string[]; reverse: boolean }) {
   // Tripled so the -33.333% loop is seamless.
   const loop = [...items, ...items, ...items];
   return (
-    <div className="mask-fade-edges overflow-hidden border-b border-line pb-4">
+    <div className="overflow-hidden" dir="ltr">
       <ul
         className={cn(
           'marquee-track flex w-max items-center gap-x-10 will-change-transform',
@@ -57,7 +50,7 @@ function MarqueeRow({ items, reverse }: { items: string[]; reverse: boolean }) {
             className="flex items-center gap-x-10 text-brand-soft"
           >
             <PlatformMark name={name} />
-            <span aria-hidden="true" className="h-1 w-1 rounded-full bg-line-strong" />
+            <span aria-hidden="true" className="-ms-7 text-[1.05rem] font-medium text-ink">{name}</span>
           </li>
         ))}
       </ul>

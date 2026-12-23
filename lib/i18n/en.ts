@@ -87,49 +87,49 @@ const en: Dictionary = {
       items: [
         {
           index: '01',
-          title: 'INTELLIGENT OPERATIONS INFRASTRUCTURE',
+          title: 'Intelligent operations infrastructure',
           summary:
             'Connected systems and workflow automation that run critical operations with minimal manual work.',
           href: '/services/ai-automation',
         },
         {
           index: '02',
-          title: 'AUTONOMOUS CUSTOMER OPERATIONS',
+          title: 'Autonomous customer operations',
           summary:
             'AI voice agents and messaging that handle enquiries, qualification, scheduling and escalation.',
           href: '/services',
         },
         {
           index: '03',
-          title: 'REVENUE OPERATIONS ARCHITECTURE',
+          title: 'Revenue operations architecture',
           summary:
             'CRM and lead automation across acquisition, routing, conversion and follow-up.',
           href: '/services/lead-generation',
         },
         {
           index: '04',
-          title: 'UNIFIED BUSINESS INTELLIGENCE',
+          title: 'Unified business intelligence',
           summary:
             'Fragmented operational data becomes one layer for visibility, reporting and automated action.',
           href: '/services',
         },
         {
           index: '05',
-          title: 'ENTERPRISE WORKFLOW ORCHESTRATION',
+          title: 'Enterprise workflow orchestration',
           summary:
             'Business automation that coordinates complex processes across teams, software and AI.',
           href: '/services',
         },
         {
           index: '06',
-          title: 'SYSTEMS INTEGRATION & MODERNIZATION',
+          title: 'Systems integration and modernization',
           summary:
             'Systems integration that joins legacy and fragmented infrastructure — nothing gets replaced.',
           href: '/services',
         },
         {
           index: '07',
-          title: 'WEB DEVELOPMENT & DIGITAL PRESENCE',
+          title: 'Web development and digital presence',
           summary:
             'Business websites and landing pages built to capture enquiries, perform on mobile and rank in search.',
           href: '/services/website-development',
@@ -267,10 +267,10 @@ const en: Dictionary = {
       title: 'Engineering Automation, End to End.',
       subtitle: 'Four stages, from first conversation to a system that keeps improving.',
       steps: [
-        { step: '01', title: 'DIAGNOSE', description: 'Identify operational constraints.' },
-        { step: '02', title: 'ARCHITECT', description: 'Engineer the automation framework.' },
-        { step: '03', title: 'DEPLOY', description: 'Implement across your operations.' },
-        { step: '04', title: 'OPTIMIZE', description: 'Continuously refine performance.' },
+        { step: '01', title: 'Diagnose', description: 'Identify operational constraints.' },
+        { step: '02', title: 'Architect', description: 'Engineer the automation framework.' },
+        { step: '03', title: 'Deploy', description: 'Implement across your operations.' },
+        { step: '04', title: 'Optimize', description: 'Continuously refine performance.' },
       ],
     },
     pricingPreview: {
