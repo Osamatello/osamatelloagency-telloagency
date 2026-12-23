@@ -362,6 +362,65 @@ function buildFormations(layers: number, aspect: number, rtl: boolean) {
   }
 }
 
+/** The three pictures of the opening job, drawn flat; `accent` parts come out green. */
+const SCENES: Record<string, (c: CanvasRenderingContext2D, accent: () => void) => void> = {
+  // A chat bubble with two lines of text in it.
+  message: (c, accent) => {
+    c.beginPath(); c.roundRect(20, 20, 360, 210, 46); c.fill();
+    c.beginPath(); c.moveTo(70, 215); c.lineTo(70, 290); c.lineTo(150, 215); c.fill();
+    accent();
+    c.fillRect(75, 82, 250, 28); c.fillRect(75, 142, 160, 28);
+  },
+  // A month sheet with one slot taken.
+  calendar: (c, accent) => {
+    c.fillRect(30, 40, 340, 52); c.fillRect(92, 12, 26, 44); c.fillRect(282, 12, 26, 44);
+    for (let row = 0; row < 3; row++) for (let col = 0; col < 5; col++) if (!(row === 1 && col === 3)) c.fillRect(30 + col * 70, 112 + row * 62, 52, 44);
+    accent();
+    c.fillRect(232, 166, 68, 60);
+  },
+  // Done.
+  check: (c, accent) => {
+    c.lineWidth = 26; c.beginPath(); c.arc(200, 155, 128, 0, Math.PI * 2); c.stroke();
+    accent();
+    c.lineWidth = 40; c.lineJoin = 'miter'; c.beginPath(); c.moveTo(136, 158); c.lineTo(184, 206); c.lineTo(268, 108); c.stroke();
+  },
+};
+
+/** Builds one job picture in the middle of the first screen. */
+function buildScene(name: string, tone: Float32Array, n: number, width: number, height: number): Formation {
+  const canvas = document.createElement('canvas');
+  canvas.width = 400; canvas.height = 310;
+  const c = canvas.getContext('2d', { willReadFrequently: true })!;
+  c.fillStyle = c.strokeStyle = '#f00';
+  SCENES[name](c, () => { c.fillStyle = c.strokeStyle = '#0f0'; });
+  const data = c.getImageData(0, 0, 400, 310).data;
+  const cellsAt = (cell: number) => {
+    const plain: [number, number][] = [], accent: [number, number][] = [];
+    for (let y = cell / 2; y < 310; y += cell)
+      for (let x = cell / 2; x < 400; x += cell) {
+        const k = (Math.floor(y) * 400 + Math.floor(x)) * 4;
+        if (data[k + 3] > 120) (data[k + 1] > data[k] ? accent : plain).push([x, y]);
+      }
+    return { plain, accent };
+  };
+  let cell = 14, cells = cellsAt(cell);
+  while (cell > 4 && cells.plain.length < n / 2.6) { cell *= 0.95; cells = cellsAt(cell); }
+  // Green blocks take the green parts, so the colour lands where it means something.
+  const greens: number[] = [], others: number[] = [];
+  for (let i = 0; i < n; i++) (tone[i * 2] < 0.5 ? greens : others).push(i);
+  const unit = 10 / height, scale = Math.min((width * 0.8) / 400, (height * 0.5) / 310) * unit, size = cell * scale;
+  const pos = new Float32Array(n * 3), dims = new Float32Array(n * 3);
+  const lay = (blocks: number[], spots: [number, number][], lift: number) => blocks.forEach((i, k) => {
+    const at = Math.floor((k * spots.length) / blocks.length), spot = spots[at];
+    const layer = k - Math.ceil((at * blocks.length) / spots.length);
+    pos.set([(spot[0] - 200) * scale, (155 - spot[1]) * scale, lift * size - layer * size * 1.3], i * 3);
+    dims.set([size * 0.92, size * 0.92, size * 1.25], i * 3);
+  });
+  lay(others, cells.plain, 0);
+  lay(greens, cells.accent, 1.5);
+  return { pos, size: dims, centre: [0, 0.85, 0, 1], turn: [0, 0.08, 0, 0], spin: 0, sway: 0.26, light: 1.15, isMark: true, isWord: true };
+}
+
 function cubeGeometry() {
   const out: number[] = [];
   const faces: [number[], number[], number[]][] = [
@@ -460,19 +519,39 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
     let field: ReturnType<typeof buildFormations> | null = null;
     let width = 0, height = 0, aspect = 1, ratio = Math.min(window.devicePixelRatio || 1, 1.5);
     let sections: { top: number; height: number; stage: number }[] = [];
-    let texts: { left: number; top: number; width: number; height: number; pinned: boolean }[] = [];
+    let texts: { left: number; top: number; width: number; height: number; pinned: boolean; kind?: string }[] = [];
     const clearData = new Float32Array(MAX_CLEAR * 4), openData = new Float32Array(MAX_CLEAR);
     let boundA: Formation | null = null, boundB: Formation | null = null;
 
     const line = document.querySelector<HTMLElement>('[data-block-word]');
     const words: string[] = line ? JSON.parse(line.dataset.blockWord || '[]') : [];
-    let built: (Formation | undefined)[] = [], from = 0, to = 0, changed = -1e9;
-    const word = (i: number) => (built[i] ??= buildWord(words[i], line!, field!.n, width, height));
-    const onWord = (e: Event) => {
-      const next = (e as CustomEvent<number>).detail;
-      if (next === to || !words[next]) return;
+    // What the hero shows: a job picture by name, or a headline word by index.
+    type Front = string | number;
+    let built = new Map<Front, Formation>(), from: Front = 0, to: Front = 0, changed = -1e9, wordIndex = 0;
+    const front = (key: Front) => {
+      let f = built.get(key);
+      if (!f) {
+        f = typeof key === 'string' ? buildScene(key, field!.tone, field!.n, width, height) : buildWord(words[key], line!, field!.n, width, height);
+        built.set(key, f);
+      }
+      return f;
+    };
+    const show = (next: Front) => {
+      if (next === to) return;
       from = to; to = next; changed = performance.now();
       if (reduced) render(changed);
+    };
+    const onWord = (e: Event) => {
+      const next = (e as CustomEvent<number>).detail;
+      if (!words[next]) return;
+      wordIndex = next;
+      if (typeof to === 'number') show(next);
+    };
+    const onScene = (e: Event) => {
+      const next = (e as CustomEvent<string | null>).detail;
+      show(next && SCENES[next] ? next : wordIndex);
+      // The caption is mounted by React just after this event.
+      window.setTimeout(measure, 60);
     };
 
     const upload = (f: Formation) => {
@@ -492,7 +571,7 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
         .map((el) => ({ top: el.getBoundingClientRect().top + window.scrollY, height: el.offsetHeight, stage: Number(el.dataset.visualState) }))
         .sort((a, b) => a.top - b.top);
       texts = Array.from(document.querySelectorAll<HTMLElement>('[data-clear]'))
-        .map((el) => ({ ...layoutBox(el), pinned: el.dataset.clear === 'hero' }))
+        .map((el) => ({ ...layoutBox(el), kind: el.dataset.clear, pinned: el.dataset.clear === 'hero' || el.dataset.clear === 'job' }))
         .filter((box) => box.width > 0);
     };
     const resize = () => {
@@ -503,7 +582,7 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       gl.viewport(0, 0, canvas.width, canvas.height);
       if (rebuild) {
         buffers.forEach((pair) => pair.forEach((b) => gl.deleteBuffer(b)));
-        buffers = new Map(); boundA = boundB = null; built = [];
+        buffers = new Map(); boundA = boundB = null; built = new Map();
         field = buildFormations(width < 768 ? 2 : 4, aspect, rtl);
         gl.bindBuffer(gl.ARRAY_BUFFER, seedBuffer); gl.bufferData(gl.ARRAY_BUFFER, field.seed, gl.STATIC_DRAW); attribute(6, 4, 1);
         gl.bindBuffer(gl.ARRAY_BUFFER, toneBuffer); gl.bufferData(gl.ARRAY_BUFFER, field.tone, gl.STATIC_DRAW); attribute(7, 2, 1);
@@ -544,6 +623,8 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       const unit = 10 / height, y = window.scrollY, pad = width < 768 ? 8 : 16;
       let count = 0;
       for (const box of texts) {
+        // The headline is not there yet while the opening job runs.
+        if (box.kind === 'hero' && typeof to === 'string') continue;
         const top = box.top - y, bottom = top + box.height;
         if (bottom < -20 || top > height + 20 || count === MAX_CLEAR) continue;
         const open = box.pinned ? 1 : ease(clamp((height * 1.02 - top) / (height * 0.26)));
@@ -561,14 +642,16 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
     const render = (now: number) => {
       if (!field) return;
       const t = reduced ? 0 : (now - started) / 1000;
-      const intro = reduced ? 1 : clamp((t - 0.5) / 2.3);
+      const job = typeof to === 'string';
+      const intro = reduced ? 1 : job ? clamp((t - 0.15) / 1.5) : clamp((t - 0.5) / 2.3);
       const at = locate();
-      const stage = (i: number) => (i === 0 && line ? word(to) : field!.stage(i));
+      const stage = (i: number) => (i === 0 && line ? front(to) : field!.stage(i));
       let A = stage(at.a), B = stage(at.b), p = ease(at.p), arc = 1, timed = false;
       if (at.a === 0 && at.p === 0 && line) {
-        const morph = reduced ? 1 : clamp((now - changed) / 1250);
-        if (intro < 1) { A = field.get('zigzag'); p = intro; }
-        else if (morph < 1) { A = word(from); p = morph; arc = 0.3; timed = true; }
+        const landing = !job && typeof from === 'string';
+        const morph = reduced ? 1 : clamp((now - changed) / (landing ? 1700 : job ? 950 : 1250));
+        if (morph < 1) { A = front(from); p = morph; arc = landing ? 0.85 : 0.3; timed = true; }
+        else if (intro < 1) { A = field.get('zigzag'); p = intro; }
       }
       // Ease toward the scroll position so a fast flick still reads as motion.
       if (A !== boundA || B !== boundB) {
@@ -608,9 +691,12 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
     const still = () => render(performance.now());
     resize();
     window.addEventListener('block-word', onWord);
+    window.addEventListener('block-scene', onScene);
     // The words are sampled from the web font, so rebuild once it has arrived.
-    document.fonts?.ready.then(() => { built = []; boundA = boundB = null; });
+    document.fonts?.ready.then(() => { built = new Map(); boundA = boundB = null; });
     document.documentElement.dataset.field = 'on';
+    if (document.documentElement.dataset.job === 'run') { from = to = 'message'; }
+    window.dispatchEvent(new Event('field-ready'));
     // Fonts, images and the accordion all move section edges after first paint.
     const observer = new ResizeObserver(() => { measure(); if (reduced) still(); });
     observer.observe(document.body);
@@ -632,6 +718,7 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       observer.disconnect();
       delete document.documentElement.dataset.field;
       window.removeEventListener('block-word', onWord);
+      window.removeEventListener('block-scene', onScene);
       window.removeEventListener('resize', resize);
       window.removeEventListener('scroll', still);
       document.removeEventListener('visibilitychange', onVisibility);

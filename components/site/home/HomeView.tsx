@@ -6,7 +6,7 @@ import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { SystemField } from './SystemField';
 import { Choreography } from './Choreography';
-import { HomeHero } from './HomeHero';
+import { HomeHero, JOB_GATE } from './HomeHero';
 import { IntegrationRail } from './IntegrationRail';
 import { Capabilities } from './Capabilities';
 import { ProblemShift } from './ProblemShift';
@@ -37,6 +37,7 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
+      <script dangerouslySetInnerHTML={{ __html: JOB_GATE }} />
       <SystemField />
       <Choreography />
       <HomeHero />

@@ -678,3 +678,10 @@ html[data-field='on'] .hero-word { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .hero-timer { display: none; }
 }
+
+/* While the opening job runs the headline waits; its entrance plays when it ends. */
+html[data-job='run'] .job-hide,
+html[data-job='run'] .job-hide * { visibility: hidden; }
+html[data-job='run'] .job-hide * { animation: none; }
+.job-line { animation: hero-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.hero-bar { animation: hero-timer linear both; }
