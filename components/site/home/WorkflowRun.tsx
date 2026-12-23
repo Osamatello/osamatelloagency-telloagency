@@ -71,11 +71,11 @@ export function WorkflowRun({ step, onSkip }: { step: number; onSkip: () => void
   const { locale, dir } = useI18n();
   const t = COPY[locale === 'ar' ? 'ar' : 'en'];
   const rtl = dir === 'rtl';
-  const [view, setView] = useState({ w: 1440, h: 900 });
+  // Only ever mounted in the browser, so the first render already has the right layout.
+  const [view, setView] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
 
   useEffect(() => {
     const read = () => setView({ w: window.innerWidth, h: window.innerHeight });
-    read();
     window.addEventListener('resize', read);
     return () => window.removeEventListener('resize', read);
   }, []);

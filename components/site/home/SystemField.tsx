@@ -383,13 +383,19 @@ function buildFlow(tone: Float32Array, n: number, width: number, height: number)
   const greens: number[] = [], others: number[] = [];
   for (let i = 0; i < n; i++) (tone[i * 2] < 0.5 ? greens : others).push(i);
   const lengths = wires.map((w) => w.getTotalLength()), total = lengths.reduce((a, b) => a + b, 0);
+  // Measure each wire once at a fixed number of points; asking per block is slow.
+  const strings = wires.map((wire, w) => {
+    const matrix = wire.getScreenCTM();
+    return Array.from({ length: 17 }, (_, k) => {
+      const point = wire.getPointAtLength((lengths[w] * k) / 16);
+      return matrix ? point.matrixTransform(matrix) : point;
+    });
+  });
   greens.forEach((i, k) => {
     let d = ((k + 0.5) / greens.length) * total, w = 0;
     while (w < wires.length - 1 && d > lengths[w]) d -= lengths[w++];
-    const matrix = wires[w].getScreenCTM();
-    const point = wires[w].getPointAtLength(d);
-    const p = matrix ? point.matrixTransform(matrix) : point;
-    put(i, p.x, p.y, -0.12, 0.075, 0.075, 0.075);
+    const at = Math.min(15.999, (d / lengths[w]) * 16), a = strings[w][Math.floor(at)], b = strings[w][Math.floor(at) + 1], f = at % 1;
+    put(i, a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, -0.12, 0.075, 0.075, 0.075);
   });
   const rim = width < 768 ? 5 : 9;
   const areas = plates.map((r) => (r.width + rim * 2) * (r.height + rim * 2)), area = areas.reduce((a, b) => a + b, 0);
