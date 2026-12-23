@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
 import { cn } from '@/lib/utils';
 import { SystemField } from './SystemField';
+import { Choreography } from './Choreography';
 import { BusinessAutomationDemo } from '@/components/site/BusinessAutomationDemo';
 import { IntegrationRail } from './IntegrationRail';
 import { Capabilities } from './Capabilities';
@@ -48,13 +49,14 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
       <SystemField />
+      <Choreography />
       <section id="home-page" data-visual-state="0" className="relative isolate -mt-16 flex min-h-0 items-center overflow-hidden bg-transparent text-ink sm:min-h-[100svh] lg:-mt-[72px]">
         <div className="container-page relative z-10 w-full pb-6 pt-[43svh] sm:translate-y-0 sm:pb-[clamp(1.75rem,6.6svh,3.5rem)] sm:pt-[clamp(4.5rem,12.2svh,7.5rem)]">
-          <span className={'eyebrow hero-in'} style={rd(60)}>
+          <span data-clear="hero" className={'eyebrow hero-in'} style={rd(60)}>
             {home.hero.eyebrow}
           </span>
 
-          <h1 className="text-display mt-[clamp(1rem,3.1svh,1.75rem)] text-ink text-[clamp(2.35rem,5.6vw,min(4.5rem,9.2svh))]">
+          <h1 data-clear="hero" className="text-display w-fit mt-[clamp(1rem,3.1svh,1.75rem)] text-ink text-[clamp(2.35rem,5.6vw,min(4.5rem,9.2svh))]">
             {titleLines.map((line, i) => (
               <span key={i} className={'hero-line block'} style={rd(180 + i * 90)}>
                 <span>{line}</span>
@@ -67,18 +69,18 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
 
           <div className="mt-12 grid gap-x-8 gap-y-12 lg:mt-[clamp(1.75rem,6.6svh,4rem)] lg:grid-cols-12">
             {home.hero.subtitle ? (
-              <p className={'hero-in self-end text-[0.98rem] leading-relaxed text-ink-muted lg:col-span-4'} style={rd(560)}>
+              <p data-clear="hero" className={'hero-in self-end text-[0.98rem] leading-relaxed text-ink-muted lg:col-span-4'} style={rd(560)}>
                 {home.hero.subtitle}
               </p>
             ) : null}
 
-            <div className={'hero-in lg:col-span-5 lg:col-start-8'} style={rd(680)}>
+            <div data-clear="hero" className={'hero-in lg:col-span-5 lg:col-start-8'} style={rd(680)}>
               <BusinessAutomationDemo />
             </div>
           </div>
 
           <div className="mt-7 flex flex-col gap-9 border-t border-line pt-6 sm:mt-[clamp(1.4rem,5svh,3rem)] sm:pt-[clamp(1rem,3.2svh,2rem)] lg:flex-row lg:items-center lg:justify-between">
-            <div className={'hero-in flex flex-col gap-3 sm:flex-row'} style={rd(820)}>
+            <div data-clear="hero" className={'hero-in flex flex-col gap-3 sm:flex-row'} style={rd(820)}>
               <Link href="/contact" className="btn-primary">
                 {home.hero.primaryCta}
                 <Arrow className="h-4 w-4" />
@@ -88,7 +90,7 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
               </Link>
             </div>
 
-            <dl className={'hero-in flex flex-wrap gap-x-9 gap-y-4'} style={rd(900)}>
+            <dl data-clear="hero" className={'hero-in flex flex-wrap gap-x-9 gap-y-4'} style={rd(900)}>
               {stats.map((s) => (
                 <div key={s.label} className="flex items-baseline gap-2.5">
                   <dt className="text-display text-2xl text-brand">{s.value}</dt>
@@ -100,7 +102,7 @@ export function HomeView({ recent }: { recent: ArticleSummary[] }) {
         </div>
       </section>
 
-      <div className="relative bg-transparent text-ink">
+      <div id="home-content" className="relative bg-transparent text-ink">
         <section data-visual-state="1" className="relative overflow-hidden">
           <div className="container-page relative z-10 pb-14 pt-4 sm:py-18 lg:py-20 lg:pt-12">
             <IntegrationRail />
@@ -149,20 +151,21 @@ function HomeFaq() {
   const { dict } = useI18n();
   const t = dict.home.faqPreview;
   const [openIndex, setOpenIndex] = useState<number | null>(null);
-  const { ref, inView } = useInView<HTMLDListElement>();
   return (
     <div>
-      <span className="eyebrow">{t.eyebrow}</span>
-      <h2 className="text-display mt-5 max-w-2xl text-[clamp(1.6rem,3.2vw,2.4rem)] text-ink">{t.title}</h2>
-      <dl ref={ref} className="mt-8 border-t border-line sm:mt-10">
+      <div data-fx="rise" data-clear className="w-fit max-w-2xl">
+        <span className="eyebrow">{t.eyebrow}</span>
+        <h2 className="text-display mt-5 text-[clamp(1.6rem,3.2vw,2.4rem)] text-ink">{t.title}</h2>
+      </div>
+      <dl data-clear className="mt-8 border-t border-line sm:mt-10">
         {t.items.map((item, index) => {
           const open = openIndex === index;
           const answerId = `home-faq-answer-${index}`;
           return (
             <div
               key={item.q}
-              className={cn('reveal-up border-b py-1 transition-colors duration-500', inView && 'is-in', open ? 'border-[hsl(var(--brand)/0.38)]' : 'border-line')}
-              style={{ transitionDelay: `${index * 60}ms` }}
+              data-fx="wave"
+              className={cn('border-b py-1 transition-colors duration-500', open ? 'border-[hsl(var(--brand)/0.38)]' : 'border-line')}
             >
               <dt>
                 <button type="button" onClick={() => setOpenIndex(open ? null : index)} aria-expanded={open} aria-controls={answerId} className="group flex min-h-16 w-full items-center justify-between gap-6 py-4 text-start focus-visible:outline-none">
@@ -200,7 +203,7 @@ function HomeCta() {
     // Statement on one side, the actual next step on the other, split by a rule
     // that runs the full width — the section now occupies the whole measure.
     <div ref={ref} className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-x-16">
-      <div className="lg:col-span-6">
+      <div data-fx="scatter" data-clear className="w-fit lg:col-span-6">
         <span className={cn('eyebrow reveal-up', inView && 'is-in')}>{t.eyebrow}</span>
         <h2
           className={`text-display reveal-up mt-6 whitespace-pre-line text-[clamp(1.9rem,4.4vw,3.25rem)] text-ink ${inView ? 'is-in' : ''}`}
@@ -210,7 +213,7 @@ function HomeCta() {
         </h2>
       </div>
 
-      <div className="lg:col-span-5 lg:col-start-8 lg:pt-[5.5rem]">
+      <div data-fx="order" data-clear className="lg:col-span-5 lg:col-start-8 lg:mt-[5.5rem]">
         {t.subtitle ? (
           <p
             className={cn('reveal-up border-t border-line pt-6 text-base leading-relaxed text-ink-muted', inView && 'is-in')}

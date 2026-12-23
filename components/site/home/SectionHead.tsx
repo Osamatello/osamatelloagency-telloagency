@@ -25,7 +25,7 @@ export function SectionHead({
   const { ref, inView } = useInView();
 
   return (
-    <div ref={ref} className={cn('max-w-3xl', className)}>
+    <div ref={ref} data-fx="rise" data-clear className={cn('w-fit max-w-3xl', className)}>
       <span
         className={cn(
           'eyebrow reveal-up',

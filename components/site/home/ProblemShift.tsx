@@ -49,10 +49,10 @@ export function ProblemShift() {
       <SectionHead label={t.eyebrow} title={t.title} lead={t.lead} />
 
       <div className="mt-10 hidden items-end justify-between sm:mt-12 sm:flex">
-        <span className="text-[0.66rem] font-semibold uppercase tracking-[0.2em] text-ink-faint">
+        <span data-clear className="text-[0.66rem] font-semibold uppercase tracking-[0.2em] text-ink-muted">
           {labels.beforeLabel}
         </span>
-        <span className="text-[0.66rem] font-semibold uppercase tracking-[0.2em] text-brand">
+        <span data-clear className="text-[0.66rem] font-semibold uppercase tracking-[0.2em] text-brand">
           {labels.afterLabel}
         </span>
       </div>
@@ -135,17 +135,13 @@ export function ProblemShift() {
           {rows.map((pair, index) => (
             <li
               key={pair.problem}
-              className={cn(
-                'reveal-up grid h-[6.25rem] grid-cols-2 items-center gap-x-[16%]',
-                inView && 'is-in'
-              )}
-              style={{ transitionDelay: `${index * 70}ms` }}
+              className="grid h-[6.25rem] grid-cols-2 items-center gap-x-[16%]"
             >
-              <p className="pe-[6%] text-end text-[clamp(0.9rem,1.5vw,1.05rem)] leading-snug text-ink-muted">
-                {pair.problem}
+              <p data-fx="scatter" className="pe-[6%] text-end text-[clamp(0.9rem,1.5vw,1.05rem)] leading-snug text-ink-muted">
+                <span data-clear className="inline-block rounded bg-paper px-2.5 py-1">{pair.problem}</span>
               </p>
-              <p className="text-display ps-[8%] text-[clamp(1rem,1.9vw,1.4rem)] leading-snug text-ink">
-                {pair.automated}
+              <p data-fx="order" className="text-display ps-[8%] text-[clamp(1rem,1.9vw,1.4rem)] leading-snug text-ink">
+                <span data-clear className="inline-block rounded bg-paper px-2.5 py-1">{pair.automated}</span>
               </p>
             </li>
           ))}
@@ -157,8 +153,8 @@ export function ProblemShift() {
         {rows.map((pair, index) => (
           <li
             key={pair.problem}
-            className={cn('reveal-up', inView && 'is-in')}
-            style={{ transitionDelay: `${index * 60}ms` }}
+            data-fx={index % 2 ? 'order' : 'scatter'}
+            data-clear
           >
             <p className="text-[0.92rem] leading-snug text-ink-faint">{pair.problem}</p>
             <p className="text-display mt-1 border-s border-brand ps-3 text-[1.1rem] leading-snug text-ink">

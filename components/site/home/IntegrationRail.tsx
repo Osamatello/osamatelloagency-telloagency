@@ -24,6 +24,8 @@ export function IntegrationRail() {
 
       <div
         ref={ref}
+        data-fx="rise"
+        data-clear
         className={cn('reveal-fade mt-10 space-y-4 sm:mt-12', inView && 'is-in')}
       >
         <MarqueeRow items={rowA} reverse={false} />
@@ -32,7 +34,7 @@ export function IntegrationRail() {
 
       <div className="mt-8 flex items-center gap-4 text-[0.68rem] font-medium uppercase tracking-[0.2em] text-ink-faint">
         <span className="h-px flex-1 bg-line" />
-        <span className="whitespace-nowrap text-brand">{t.operatingLayer}</span>
+        <span data-clear className="whitespace-nowrap text-brand">{t.operatingLayer}</span>
         <span className="h-px flex-1 bg-line" />
       </div>
     </div>

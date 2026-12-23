@@ -43,8 +43,9 @@ export function Capabilities() {
           {t.items.map((item, index) => (
             <li
               key={item.index}
-              className={cn('reveal-up min-w-0', inView && 'is-in')}
-              style={{ transitionDelay: `${index * 70}ms` }}
+              data-fx="tower"
+              data-clear
+              className={cn('min-w-0', inView && 'is-in')}
             >
               <Link
                 href={item.href}
@@ -54,7 +55,7 @@ export function Capabilities() {
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0 flex-1">
-                    <div className="diagram-draw mb-5 max-w-[14rem]" style={{ transitionDelay: `${250 + index * 110}ms` }}>
+                    <div className="diagram-draw mb-5 max-w-[14rem]" style={{ transitionDelay: `${80 + index * 60}ms` }}>
                       <CapabilityDiagram index={index} />
                     </div>
                     <h3 className="text-[clamp(1.05rem,2vw,1.3rem)] font-medium leading-tight text-ink transition-colors duration-300 group-hover:text-brand rtl:leading-[1.35]">

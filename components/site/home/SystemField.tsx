@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { HeroEnvironment } from '@/components/site/HeroEnvironment';
+import { layoutBox } from './Choreography';
 
 /**
  * The homepage background: one population of lit 3D blocks that is rebuilt
@@ -9,6 +10,9 @@ import { HeroEnvironment } from '@/components/site/HeroEnvironment';
  *
  *   zigzag (opening) → the DAMASAVERO mark → an integration ring → a skyline →
  *   chaos sorted into a lattice → a double helix → a calm floor → the mark again
+ *
+ * Blocks part around every `[data-clear]` element, so there is always clean
+ * ground behind the text, with a lit edge where the opening begins.
  *
  * Raw WebGL2 with one instanced draw call, no library. Every formation is a
  * list of positions and sizes; the vertex shader moves each block between two
@@ -60,6 +64,9 @@ const MARK = [
   '0000000000002222222222222222220000000000',
 ];
 
+/** Most openings on screen at once. */
+const MAX_CLEAR = 18;
+
 const VERT = `#version 300 es
 layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aNormal;
@@ -73,6 +80,9 @@ uniform float uMix, uTime, uAspect, uMotion;
 uniform vec4 uCenterA, uCenterB;   // xyz + scale
 uniform vec4 uTurnA, uTurnB;       // rotY, rotX, wave, looseness
 uniform vec3 uPointer;             // xy world, z strength
+uniform vec4 uClear[${MAX_CLEAR}];  // centre xy, half size xy, on the z = 0 plane
+uniform float uOpen[${MAX_CLEAR}];
+uniform int uClearCount;
 out vec3 vNormal; out vec3 vWorld; out float vTone; out float vHeat;
 mat3 rotY(float a){float c=cos(a),s=sin(a);return mat3(c,0.,-s,0.,1.,0.,s,0.,c);}
 mat3 rotX(float a){float c=cos(a),s=sin(a);return mat3(1.,0.,0.,0.,c,s,0.,-s,c);}
@@ -94,15 +104,29 @@ void main(){
   float push = exp(-dot(away,away)*.75)*uPointer.z;
   p.xy += normalize(away+.0001)*push*1.15;
   p.z += push*(.6+iSeed.w*1.8);
+  // Where this block appears on screen, against each piece of text.
+  float persp = 10./max(10.-p.z,1.);
+  vec2 seen = p.xy*persp;
+  float keep = 1., edge = 0.;
+  for (int i=0;i<uClearCount;i++){
+    vec2 q = seen-uClear[i].xy, d = abs(q)-uClear[i].zw;
+    float sd = length(max(d,0.))+min(max(d.x,d.y),0.);
+    float jag = sd+(iSeed.w-.5)*.22;
+    keep *= 1.-uOpen[i]*(1.-smoothstep(-.06,.3,jag));
+    float band = uOpen[i]*exp(-pow((jag-.34)*4.2,2.));
+    edge = max(edge,band);
+    vec2 n = d.x>d.y ? vec2(sign(q.x),0.) : vec2(0.,sign(q.y));
+    p.xy += n*band*.16/persp;
+  }
   float spin = (arc*5.+loose*(3.+uTime*.25)+push*2.6)*(iSeed.y-.5)*2.;
   mat3 own = rotZ(spin)*rotX(spin*.7);
-  vec3 size = mix(iSizeA*uCenterA.w,iSizeB*uCenterB.w,t);
+  vec3 size = mix(iSizeA*uCenterA.w,iSizeB*uCenterB.w,t)*keep;
   // Blend the two frames and re-square them so faces stay flat mid-flight.
   vec3 x = normalize(mix(ma[0],mb[0],t)+vec3(1e-4)), y = normalize(mix(ma[1],mb[1],t)+vec3(0.,1e-4,0.));
   vec3 z = normalize(cross(x,y)); y = cross(z,x);
   mat3 basis = mat3(x,y,z)*own;
   vec3 world = p+basis*(aPos*size);
-  vNormal = basis*aNormal; vWorld = world; vTone = iTone.x; vHeat = arc*.6+push+iTone.y*(.5+.5*sin(uTime*1.6+iSeed.x*50.));
+  vNormal = basis*aNormal; vWorld = world; vTone = iTone.x; vHeat = arc*.6+push+edge*.75+iTone.y*(.5+.5*sin(uTime*1.6+iSeed.x*50.));
   float d = 10.-world.z;
   gl_Position = vec4(world.x*2./uAspect, world.y*2., (d-1.)*1.02-.4, d);
 }`;
@@ -367,6 +391,7 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       mix: uniform('uMix'), time: uniform('uTime'), aspect: uniform('uAspect'), motion: uniform('uMotion'),
       cA: uniform('uCenterA'), cB: uniform('uCenterB'), tA: uniform('uTurnA'), tB: uniform('uTurnB'),
       pointer: uniform('uPointer'), light: uniform('uLight'), tint: uniform('uTint'), lamp: uniform('uLamp'),
+      clear: uniform('uClear'), open: uniform('uOpen'), clearCount: uniform('uClearCount'),
     };
 
     const attribute = (slot: number, parts: number, divisor: number, stride = 0, offset = 0) => {
@@ -388,6 +413,8 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
     let field: ReturnType<typeof buildFormations> | null = null;
     let width = 0, height = 0, aspect = 1, ratio = Math.min(window.devicePixelRatio || 1, 1.5);
     let sections: { top: number; height: number; stage: number }[] = [];
+    let texts: { left: number; top: number; width: number; height: number; pinned: boolean }[] = [];
+    const clearData = new Float32Array(MAX_CLEAR * 4), openData = new Float32Array(MAX_CLEAR);
     let boundA: Formation | null = null, boundB: Formation | null = null;
 
     const upload = (f: Formation) => {
@@ -406,6 +433,9 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       sections = Array.from(document.querySelectorAll<HTMLElement>('[data-visual-state]'))
         .map((el) => ({ top: el.getBoundingClientRect().top + window.scrollY, height: el.offsetHeight, stage: Number(el.dataset.visualState) }))
         .sort((a, b) => a.top - b.top);
+      texts = Array.from(document.querySelectorAll<HTMLElement>('[data-clear]'))
+        .map((el) => ({ ...layoutBox(el), pinned: el.dataset.clear === 'hero' }))
+        .filter((box) => box.width > 0);
     };
     const resize = () => {
       const nextAspect = window.innerWidth / window.innerHeight;
@@ -460,6 +490,25 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       return [f.centre[0], f.centre[1] + (shift / height) * 10, f.centre[2], f.centre[3]];
     };
 
+    /** Sends the openings for the text now on screen; each widens as its text arrives. */
+    const clearText = () => {
+      const unit = 10 / height, y = window.scrollY, pad = width < 768 ? 8 : 16;
+      let count = 0;
+      for (const box of texts) {
+        const top = box.top - y, bottom = top + box.height;
+        if (bottom < -20 || top > height + 20 || count === MAX_CLEAR) continue;
+        const open = box.pinned ? 1 : ease(clamp((height * 1.02 - top) / (height * 0.26)));
+        clearData[count * 4] = (box.left + box.width / 2 - width / 2) * unit;
+        clearData[count * 4 + 1] = (height / 2 - (top + bottom) / 2) * unit;
+        clearData[count * 4 + 2] = (box.width / 2 + pad) * unit * (0.35 + open * 0.65);
+        clearData[count * 4 + 3] = (box.height / 2 + pad * 0.6) * unit * (0.35 + open * 0.65);
+        openData[count++] = open;
+      }
+      gl.uniform4fv(U.clear, clearData);
+      gl.uniform1fv(U.open, openData);
+      gl.uniform1i(U.clearCount, count);
+    };
+
     const render = (now: number) => {
       if (!field) return;
       const t = reduced ? 0 : (now - started) / 1000;
@@ -486,6 +535,7 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       gl.uniform3f(U.pointer, pointer.x, pointer.y, pointer.on);
       gl.uniform3f(U.lamp, pointer.on > 0.05 ? pointer.x : Math.sin(t * 0.6) * 4, pointer.on > 0.05 ? pointer.y : 1.5, 2.2);
       gl.uniform1f(U.light, A.light + (B.light - A.light) * shownP);
+      clearText();
       const tint = (f: Formation) => (f.isMark ? 0 : 1);
       gl.uniform1f(U.tint, tint(A) + (tint(B) - tint(A)) * shownP);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, field.n);

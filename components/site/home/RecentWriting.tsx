@@ -3,8 +3,6 @@
 import Link from '@/components/site/LocaleLink';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/LanguageProvider';
-import { useInView } from '@/lib/useInView';
-import { cn } from '@/lib/utils';
 import { SectionHead } from './SectionHead';
 import type { ArticleSummary } from '@/components/site/ArticlesIndexView';
 
@@ -39,7 +37,6 @@ export function RecentWriting({ articles }: { articles: ArticleSummary[] }) {
   const ar = locale === 'ar';
   const t = UI[ar ? 'ar' : 'en'];
   const Arrow = dir === 'rtl' ? ArrowLeft : ArrowRight;
-  const { ref, inView } = useInView<HTMLOListElement>();
 
   return (
     <div>
@@ -54,7 +51,7 @@ export function RecentWriting({ articles }: { articles: ArticleSummary[] }) {
         </Link>
       </div>
 
-      <ol ref={ref} className="mt-10 grid gap-x-12 gap-y-10 sm:mt-12 sm:grid-cols-3">
+      <ol className="mt-10 grid gap-x-12 gap-y-10 sm:mt-12 sm:grid-cols-3">
         {articles.map((article, index) => {
           const copy = {
             topic: (ar && article.topicAr) || article.topic,
@@ -64,8 +61,9 @@ export function RecentWriting({ articles }: { articles: ArticleSummary[] }) {
           return (
             <li
               key={article.slug}
-              className={cn('reveal-up min-w-0', inView && 'is-in')}
-              style={{ transitionDelay: `${index * 80}ms` }}
+              data-fx="wave"
+              data-clear
+              className="min-w-0"
             >
               <Link
                 href={`/articles/${article.slug}`}

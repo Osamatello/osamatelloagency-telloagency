@@ -1,7 +1,6 @@
 'use client';
 
 import { useI18n } from '@/lib/i18n/LanguageProvider';
-import { useInView } from '@/lib/useInView';
 import { cn } from '@/lib/utils';
 import { SectionHead } from './SectionHead';
 
@@ -24,7 +23,7 @@ export function BeforeAfterAutomation() {
   const { dict, dir } = useI18n();
   const t = dict.home.beforeAfter;
   const rtl = dir === 'rtl';
-  const { ref, inView } = useInView<HTMLDivElement>();
+  const rest = (i: number) => `translateX(${(rtl ? -1 : 1) * DRIFT[i].x}px) rotate(${DRIFT[i].r}deg)`;
 
   return (
     <section className="relative overflow-hidden">
@@ -33,34 +32,28 @@ export function BeforeAfterAutomation() {
           <div className="lg:col-span-6">
             <SectionHead label={t.eyebrow} title={t.title} />
           </div>
-          <p className="max-w-xl text-[0.98rem] leading-relaxed text-ink-muted lg:col-span-5 lg:col-start-8">
+          <p data-fx="rise" data-clear className="max-w-xl text-[0.98rem] leading-relaxed text-ink-muted lg:col-span-5 lg:col-start-8">
             {t.lead}
           </p>
         </div>
 
         <div
-          ref={ref}
           className="mt-12 grid gap-8 sm:mt-16 lg:grid-cols-[1fr_auto_1fr] lg:items-stretch lg:gap-14"
         >
           {/* ---- Manual mode ------------------------------------------- */}
           <div>
-            <span className="block text-[0.66rem] font-semibold uppercase tracking-[0.2em] text-ink-faint">
+            <span data-clear className="block w-fit text-[0.66rem] font-semibold uppercase tracking-[0.2em] text-ink-muted">
               {t.beforeLabel}
             </span>
             <ul className="mt-5 flex flex-col gap-4 sm:gap-5">
               {t.pairs.map((pair, index) => (
                 <li
                   key={pair.before}
-                  className={cn(
-                    'reveal-up border border-dashed border-[hsl(var(--ds-ink)/0.28)] bg-[hsl(var(--ds-ink)/0.035)] px-5 py-4 sm:min-h-[5.5rem]',
-                    inView && 'is-in'
-                  )}
-                  style={{
-                    transitionDelay: `${index * 80}ms`,
-                    transform: inView
-                      ? `translateX(${(rtl ? -1 : 1) * DRIFT[index].x}px) rotate(${DRIFT[index].r}deg)`
-                      : undefined,
-                  }}
+                  data-fx="swing-start"
+                  data-clear
+                  data-rest={rest(index)}
+                  className="border border-dashed border-[hsl(var(--ds-ink)/0.28)] bg-[hsl(var(--ds-ink)/0.035)] px-5 py-4 sm:min-h-[5.5rem]"
+                  style={{ transform: rest(index) }}
                 >
                   <p className="text-[0.98rem] leading-snug text-ink">{pair.before}</p>
                   <p className="mt-1.5 text-[0.85rem] leading-snug text-ink-muted">
@@ -95,25 +88,25 @@ export function BeforeAfterAutomation() {
                 </span>
               ))}
             </div>
-            <span className="hidden pt-5 text-[0.62rem] font-semibold uppercase tracking-[0.22em] text-brand lg:block">
+            <span data-clear className="hidden pt-5 text-[0.62rem] font-semibold uppercase tracking-[0.22em] text-brand lg:block">
               {t.coreLabel}
             </span>
           </div>
 
           {/* ---- System mode ------------------------------------------- */}
           <div>
-            <span className="block text-[0.66rem] font-semibold uppercase tracking-[0.2em] text-brand">
+            <span data-clear className="block w-fit text-[0.66rem] font-semibold uppercase tracking-[0.2em] text-brand">
               {t.afterLabel}
             </span>
             <ul className="mt-5 flex flex-col gap-4 sm:gap-5">
               {t.pairs.map((pair, index) => (
                 <li
                   key={pair.after}
+                  data-fx="swing-end"
+                  data-clear
                   className={cn(
-                    'reveal-up flex items-center border border-s-2 border-line border-s-brand bg-[hsl(var(--ds-paper-raised))] px-5 py-4 sm:min-h-[5.5rem]',
-                    inView && 'is-in'
+                    'flex items-center border border-s-2 border-line border-s-brand bg-[hsl(var(--ds-paper-raised))] px-5 py-4 sm:min-h-[5.5rem]'
                   )}
-                  style={{ transitionDelay: `${160 + index * 80}ms` }}
                 >
                   <p className="text-[clamp(1rem,1.5vw,1.15rem)] leading-snug text-ink">
                     {pair.after}
