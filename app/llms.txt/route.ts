@@ -1,5 +1,6 @@
 import { services } from '@/lib/services-data';
 import { articles } from '@/lib/articles-data';
+import { work } from '@/lib/work-data';
 import { servicesAr } from '@/lib/services-data-ar';
 import { articlesAr } from '@/lib/articles-data-ar';
 
@@ -49,6 +50,10 @@ n8n, Make, Zapier, OpenAI, Anthropic, Vapi, ElevenLabs, Gmail, Google Calendar, 
 ## Services
 
 ${services.map((s) => `- [${s.name}](${site}/services/${s.slug}): ${s.metaDescription}`).join('\n')}
+
+## Client work
+
+${work.map((w) => `- [${w.client}](${site}/work/${w.slug}): ${w.en.summary}`).join('\n')}
 
 ## Articles
 

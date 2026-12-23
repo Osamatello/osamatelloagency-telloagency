@@ -7,7 +7,13 @@ import { Logo } from './Logo';
 import { trackContactClick } from '@/lib/analytics';
 
 export function Footer() {
-  const { dict } = useI18n();
+  const { dict, locale } = useI18n();
+  // Client work is linked here only: the header row has no room for a sixth item.
+  const links = [
+    ...dict.nav.slice(0, 4),
+    { label: locale === 'ar' ? 'أعمالنا' : 'Our Work', href: '/work' },
+    ...dict.nav.slice(4, 5),
+  ];
 
   return (
     <footer className="relative z-10 border-t border-[#dedbd3] bg-[#eef2ec] text-[#1d2521]">
@@ -23,7 +29,7 @@ export function Footer() {
           <div className="md:col-span-4 lg:col-span-6">
             <h3 className="eyebrow text-[#858b87]">{dict.footer.navTitle}</h3>
             <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:mt-3 sm:gap-y-2 lg:flex lg:flex-wrap lg:gap-x-4 lg:gap-y-2 xl:flex-nowrap">
-              {dict.nav.slice(0, 5).map((item) => (
+              {links.map((item) => (
                 <li key={item.href}>
                   <Link href={item.href} className="text-sm text-[#626a66] transition-colors hover:text-brand">
                     {item.label}

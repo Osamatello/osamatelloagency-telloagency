@@ -18,20 +18,27 @@ import { servicesAr } from '@/lib/services-data-ar';
  * `#service-page` opts the route into the dark DAMASAVERO token scope in
  * globals.css, and the fragment atmosphere drifts behind every section.
  */
-export type ServiceReading = { slug: string; title: string; topic: string };
+export type ServiceLinkItem = { href: string; title: string; topic: string };
 
 export function ServiceDetailPage({
   service: base,
   reading,
+  clientWork,
 }: {
   service: ServiceDetail;
-  reading: ServiceReading[];
+  reading: ServiceLinkItem[];
+  clientWork: ServiceLinkItem[];
 }) {
   const { dir, locale } = useI18n();
   const Icon = getIcon(base.icon);
   // Same URL in both languages: the Arabic copy replaces the English one in place.
   const ar = locale === 'ar' ? servicesAr[base.slug] : undefined;
   const service: ServiceDetail = ar ? { ...base, ...ar } : base;
+
+  const linkGroups = [
+    { title: locale === 'ar' ? 'من أعمالنا' : 'Client work', items: clientWork },
+    { title: locale === 'ar' ? 'قراءات ذات صلة' : 'Related reading', items: reading },
+  ].filter((group) => group.items.length > 0);
 
   return (
     <article id="service-page" dir={dir} className="relative isolate bg-transparent text-ink">
@@ -147,27 +154,27 @@ export function ServiceDetailPage({
       {/* ===== FAQ — the homepage accordion ===== */}
       <ServiceFaq faq={service.faq} slug={service.slug} />
 
-      {/* ===== RELATED READING ===== */}
-      {reading.length > 0 ? (
-        <section className="border-t border-line py-16 lg:py-20">
+      {/* ===== CLIENT WORK + RELATED READING ===== */}
+      {linkGroups.map((group) => (
+        <section key={group.title} className="border-t border-line py-16 lg:py-20">
           <div className="container-tello">
-            <h2 className="eyebrow">{locale === 'ar' ? 'قراءات ذات صلة' : 'Related reading'}</h2>
+            <h2 className="eyebrow">{group.title}</h2>
             <ul className="mt-8 grid gap-8 sm:grid-cols-3">
-              {reading.map((article) => (
-                <li key={article.slug} className="border-t border-line pt-4">
-                  <span className="text-xs text-ink-muted">{article.topic}</span>
+              {group.items.map((item) => (
+                <li key={item.href} className="border-t border-line pt-4">
+                  <span className="text-xs text-ink-muted">{item.topic}</span>
                   <Link
-                    href={`/articles/${article.slug}`}
+                    href={item.href}
                     className="mt-2 block text-base leading-snug text-ink transition-colors hover:text-brand"
                   >
-                    {article.title}
+                    {item.title}
                   </Link>
                 </li>
               ))}
             </ul>
           </div>
         </section>
-      ) : null}
+      ))}
 
       {/* ===== CTA ===== */}
       <CTASection

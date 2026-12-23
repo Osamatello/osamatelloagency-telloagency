@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { services } from '@/lib/services-data';
 import { articles } from '@/lib/articles-data';
+import { work } from '@/lib/work-data';
 
 const SITE = 'https://damasavero.com';
 
@@ -32,6 +33,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: UPDATED.serviceDetail,
       changeFrequency: 'monthly' as const,
       priority: 0.8,
+    })),
+    { url: `${SITE}/work`, lastModified: new Date(work.map((w) => w.updated).sort().at(-1)!), changeFrequency: 'monthly' as const, priority: 0.8 },
+    ...work.map((item) => ({
+      url: `${SITE}/work/${item.slug}`,
+      lastModified: new Date(item.updated),
+      changeFrequency: 'yearly' as const,
+      priority: 0.7,
     })),
     { url: `${SITE}/articles`, lastModified: latestArticle, changeFrequency: 'weekly' as const, priority: 0.7 },
     ...articles.map((article) => ({

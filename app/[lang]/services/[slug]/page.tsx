@@ -6,6 +6,7 @@ import { servicesAr } from '@/lib/services-data-ar';
 import { getArticleBySlug } from '@/lib/articles-data';
 import { articlesAr } from '@/lib/articles-data-ar';
 import { serviceArticleSlugs } from '@/lib/content-links';
+import { work } from '@/lib/work-data';
 import type { Locale } from '@/lib/i18n';
 import { ServiceDetailPage } from '@/components/site/ServiceDetailPage';
 
@@ -50,8 +51,11 @@ export default function ServicePage({ params }: { params: Params }) {
     const article = getArticleBySlug(slug);
     if (!article) return [];
     const copy = (params.lang === 'ar' && articlesAr[slug]) || article;
-    return [{ slug, title: copy.title, topic: copy.topic }];
+    return [{ href: `/articles/${slug}`, title: copy.title, topic: copy.topic }];
   });
+  const clientWork = work
+    .filter((item) => item.service === service.slug)
+    .map((item) => ({ href: `/work/${item.slug}`, title: item[params.lang].title, topic: item.client }));
 
   // Service + FAQPage markup. The FAQ answers are already on the page, so this
   // only restates them in a form search and answer engines can quote directly.
@@ -89,7 +93,7 @@ export default function ServicePage({ params }: { params: Params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
       />
-      <ServiceDetailPage service={getServiceBySlug(params.slug)!} reading={reading} />
+      <ServiceDetailPage service={getServiceBySlug(params.slug)!} reading={reading} clientWork={clientWork} />
     </>
   );
 }
