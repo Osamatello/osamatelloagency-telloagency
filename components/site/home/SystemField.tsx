@@ -80,7 +80,6 @@ layout(location=7) in vec2 iTone;
 uniform float uMix, uArc, uJitter, uTime, uAspect, uMotion;
 uniform vec4 uCenterA, uCenterB;   // xyz + scale
 uniform vec4 uTurnA, uTurnB;       // rotY, rotX, wave, looseness
-uniform vec3 uPointer;             // xy world, z strength
 uniform vec4 uClear[${MAX_CLEAR}];  // centre xy, half size xy, on the z = 0 plane
 uniform float uOpen[${MAX_CLEAR}];
 uniform int uClearCount;
@@ -101,10 +100,6 @@ void main(){
   p += (iSeed.yzw-.5)*vec3(5.,3.6,5.)*arc*uArc;
   float loose = mix(uTurnA.w,uTurnB.w,t);
   p += vec3(sin(uTime*.5+iSeed.y*40.),cos(uTime*.42+iSeed.z*40.),sin(uTime*.37+iSeed.w*40.))*(.012*uJitter+loose*.32)*uMotion;
-  vec2 away = p.xy-uPointer.xy;
-  float push = exp(-dot(away,away)*.75)*uPointer.z;
-  p.xy += normalize(away+.0001)*push*1.15;
-  p.z += push*(.6+iSeed.w*1.8);
   // Where this block appears on screen, against each piece of text.
   float persp = 10./max(10.-p.z,1.);
   vec2 seen = p.xy*persp;
@@ -119,7 +114,7 @@ void main(){
     vec2 n = d.x>d.y ? vec2(sign(q.x),0.) : vec2(0.,sign(q.y));
     p.xy += n*band*.16/persp;
   }
-  float spin = (arc*5.*uArc+loose*(3.+uTime*.25)+push*2.6)*(iSeed.y-.5)*2.;
+  float spin = (arc*5.*uArc+loose*(3.+uTime*.25))*(iSeed.y-.5)*2.;
   mat3 own = rotZ(spin)*rotX(spin*.7);
   vec3 size = mix(iSizeA*uCenterA.w,iSizeB*uCenterB.w,t)*keep;
   // Blend the two frames and re-square them so faces stay flat mid-flight.
@@ -127,7 +122,7 @@ void main(){
   vec3 z = normalize(cross(x,y)); y = cross(z,x);
   mat3 basis = mat3(x,y,z)*own;
   vec3 world = p+basis*(aPos*size);
-  vNormal = basis*aNormal; vWorld = world; vTone = iTone.x; vHeat = arc*.6+push+edge*.75+iTone.y*(.5+.5*sin(uTime*1.6+iSeed.x*50.));
+  vNormal = basis*aNormal; vWorld = world; vTone = iTone.x; vHeat = arc*.6+edge*.75+iTone.y*(.5+.5*sin(uTime*1.6+iSeed.x*50.));
   float d = 10.-world.z;
   gl_Position = vec4(world.x*2./uAspect, world.y*2., (d-1.)*1.02-.4, d);
 }`;
@@ -442,7 +437,7 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
     const U = {
       mix: uniform('uMix'), arc: uniform('uArc'), jitter: uniform('uJitter'), time: uniform('uTime'), aspect: uniform('uAspect'), motion: uniform('uMotion'),
       cA: uniform('uCenterA'), cB: uniform('uCenterB'), tA: uniform('uTurnA'), tB: uniform('uTurnB'),
-      pointer: uniform('uPointer'), light: uniform('uLight'), tint: uniform('uTint'), lamp: uniform('uLamp'),
+      light: uniform('uLight'), tint: uniform('uTint'), lamp: uniform('uLamp'),
       clear: uniform('uClear'), open: uniform('uOpen'), clearCount: uniform('uClearCount'),
     };
 
@@ -529,20 +524,11 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       return { a: end, b: end, p: 0 };
     };
 
-    const target = { x: 0, y: 0, on: 0 }, pointer = { x: 0, y: 0, on: 0 };
-    const onPointer = (e: PointerEvent) => {
-      if (e.pointerType === 'touch') return;
-      target.x = (e.clientX / width - 0.5) * 10 * aspect;
-      target.y = (0.5 - e.clientY / height) * 10;
-      target.on = 1;
-    };
-    const onLeave = () => { target.on = 0; };
-
     const started = performance.now();
     let frame = 0, last = started, shownP = -1, slow = 0, frames = 0;
 
     const turnOf = (f: Formation, t: number): [number, number, number, number] =>
-      [f.turn[0] + t * f.spin + Math.sin(t * 0.45) * f.sway + pointer.x * pointer.on * 0.02, f.turn[1] - pointer.y * pointer.on * 0.018, f.turn[2], f.turn[3]];
+      [f.turn[0] + t * f.spin + Math.sin(t * 0.45) * f.sway, f.turn[1], f.turn[2], f.turn[3]];
 
     /** The two marks belong to their sections, so they travel with the page. */
     const anchor = (f: Formation): [number, number, number, number] => {
@@ -602,8 +588,7 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       gl.uniform4fv(U.cB, anchor(B));
       gl.uniform4fv(U.tA, turnOf(A, t));
       gl.uniform4fv(U.tB, turnOf(B, t));
-      gl.uniform3f(U.pointer, pointer.x, pointer.y, pointer.on);
-      gl.uniform3f(U.lamp, pointer.on > 0.05 ? pointer.x : Math.sin(t * 0.6) * 4, pointer.on > 0.05 ? pointer.y : 1.5, 2.2);
+      gl.uniform3f(U.lamp, Math.sin(t * 0.6) * 4, 1.5, 2.2);
       gl.uniform1f(U.light, A.light + (B.light - A.light) * shownP);
       clearText();
       const tint = (f: Formation) => (f.isMark ? 0 : 1);
@@ -617,9 +602,6 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       const dt = now - last; last = now;
       if (++frames > 30 && dt < 400) slow = dt > 30 ? slow + 1 : Math.max(0, slow - 1);
       if (slow > 40 && ratio > 0.7) { ratio *= 0.72; slow = 0; frames = 0; resize(); }
-      pointer.x += (target.x - pointer.x) * 0.12;
-      pointer.y += (target.y - pointer.y) * 0.12;
-      pointer.on += (target.on - pointer.on) * 0.08;
       render(now);
     };
 
@@ -642,8 +624,6 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       window.addEventListener('scroll', still, { passive: true });
     } else {
       frame = requestAnimationFrame(loop);
-      window.addEventListener('pointermove', onPointer, { passive: true });
-      document.documentElement.addEventListener('pointerleave', onLeave);
       document.addEventListener('visibilitychange', onVisibility);
     }
 
@@ -654,8 +634,6 @@ function run(canvas: HTMLCanvasElement, gl: WebGL2RenderingContext, program: Web
       window.removeEventListener('block-word', onWord);
       window.removeEventListener('resize', resize);
       window.removeEventListener('scroll', still);
-      window.removeEventListener('pointermove', onPointer);
-      document.documentElement.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       buffers.forEach((pair) => pair.forEach((b) => gl.deleteBuffer(b)));
       [cube, seedBuffer, toneBuffer].forEach((b) => gl.deleteBuffer(b));
