@@ -82,7 +82,7 @@ export function Footer() {
               <li className="flex items-center gap-2">
                 <Instagram className="h-4 w-4 text-brand" />
                 <a
-                  href="https://www.instagram.com/osamatello0/"
+                  href="https://www.instagram.com/damasavero/"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={`${dict.footer.followTitle}: Instagram`}
