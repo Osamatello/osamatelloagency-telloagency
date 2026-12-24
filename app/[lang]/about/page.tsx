@@ -71,14 +71,14 @@ export default function AboutPage() {
             <div className={styles.byline}><p className="text-display" dir="ltr">{c.founder.name}</p><span>{c.founder.role}</span></div>
             <a
               className={styles.founderFollow}
-              href="https://www.instagram.com/osamatello0/"
+              href="https://www.instagram.com/damasavero/"
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => trackContactClick('instagram', 'about-page')}
             >
               <Instagram size={16} strokeWidth={1.7} aria-hidden="true" />
               <span>{c.founder.follow}</span>
-              <span dir="ltr">@osamatello0</span>
+              <span dir="ltr">@damasavero</span>
               <ArrowUpRight size={14} className={styles.ctaArrow} aria-hidden="true" />
             </a>
           </div>
